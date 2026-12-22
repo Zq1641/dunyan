@@ -8,9 +8,13 @@
 
 **English** · [简体中文](./README.zh-CN.md)
 
-`MIT License` · `0 External Dependencies` · `100% Offline Capable` · `X25519 (RFC 7748)` · `ChaCha20-Poly1305 (RFC 8439)` · `Scrypt N=2^16 (64 MB)` · `macOS / Windows / Linux`
+[![GitHub Stars](https://img.shields.io/github/stars/Zq1641/dunyan?style=flat-square&color=B83B2A)](https://github.com/Zq1641/dunyan/stargazers)
+[![Latest Release](https://img.shields.io/github/v/release/Zq1641/dunyan?style=flat-square&color=A88B59)](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2E7D47?style=flat-square)](./LICENSE)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20external-1E1C1A?style=flat-square)](#-repository-structure)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555?style=flat-square)](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0)
 
-[Download v2.0.0 Releases](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0) · [Public Cryptanalysis Challenge](#-public-cryptanalysis--ai-cracking-challenge)
+[Download v2.0.0 Releases](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0) · [Public Cryptanalysis Challenge](#-public-cryptanalysis--ai-cracking-challenge) · [UI Showcase](#-ui-showcase)
 
 </div>
 
@@ -39,6 +43,14 @@ Cryptographers, security researchers, and AI / AGI enthusiasts are warmly invite
 ```
 
 > **If you crack it**: Please email the recovered **original English plaintext** along with your **attack / analysis method** to **[zengqiang5@gmail.com](mailto:zengqiang5@gmail.com)** (or open a [GitHub Issue](https://github.com/Zq1641/dunyan/issues)) for verification and public acknowledgment!
+
+---
+
+## 🖼️ UI Showcase
+
+| Home: Dual Portal (观己 / 读人) | Encrypt: Eight-Palace Steganography | Decrypt: Burn-After-Reading Vault |
+| :---: | :---: | :---: |
+| <img src="ui_references/01_%E9%A6%96%E9%A1%B5_%E8%A7%82%E5%B7%B1%E8%AF%BB%E4%BA%BA.jpg" width="280" alt="Home Dual Portal" /> | <img src="ui_references/02_%E8%A7%82%E5%B7%B1_%E5%8A%A0%E5%AF%86%E5%8F%91%E9%80%81%E9%A1%B5.jpg" width="280" alt="Encrypt View" /> | <img src="ui_references/03_%E8%AF%BB%E4%BA%BA_%E8%A7%A3%E5%AF%86%E9%98%85%E5%90%8E%E5%8D%B3%E7%84%9A%E9%A1%B5.jpg" width="280" alt="Decrypt Burn-After-Reading View" /> |
 
 ---
 
@@ -149,3 +161,11 @@ python3 tests/test_release_gate.py
 - **Contact**: [zengqiang5@gmail.com](mailto:zengqiang5@gmail.com)
 - **License**: [MIT License](./LICENSE)
 - **Repository**: https://github.com/Zq1641/dunyan
+
+---
+
+<div align="center">
+
+**If you find Dunyan interesting, auditable, or a worthy challenge for frontier AI, please give it a ⭐ Star on GitHub!**
+
+</div>

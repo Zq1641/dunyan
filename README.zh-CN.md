@@ -9,9 +9,13 @@
 
 [English](./README.md) · **简体中文**
 
-`MIT License` · `0 External Dependencies` · `100% Offline Capable` · `X25519 (RFC 7748)` · `ChaCha20-Poly1305 (RFC 8439)` · `Scrypt N=2^16 (64 MB)` · `macOS / Windows / Linux`
+[![GitHub Stars](https://img.shields.io/github/stars/Zq1641/dunyan?style=flat-square&color=B83B2A)](https://github.com/Zq1641/dunyan/stargazers)
+[![Latest Release](https://img.shields.io/github/v/release/Zq1641/dunyan?style=flat-square&color=A88B59)](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2E7D47?style=flat-square)](./LICENSE)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20external-1E1C1A?style=flat-square)](#-项目目录结构)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555?style=flat-square)](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0)
 
-[下载 v2.0.0 安装包 (Releases)](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0) · [参与公开破译挑战](#-公开破译挑战public-cryptanalysis--ai-cracking-challenge)
+[下载 v2.0.0 安装包 (Releases)](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0) · [参与公开破译挑战](#-公开破译挑战public-cryptanalysis--ai-cracking-challenge) · [界面预览](#-界面预览)
 
 </div>
 
@@ -40,6 +44,14 @@
 ```
 
 > **如果你成功破译**：请将还原出的**原始英文明文**与你的**破译思路/方法**发送邮件至 **[zengqiang5@gmail.com](mailto:zengqiang5@gmail.com)**（或直接提交 [GitHub Issue](https://github.com/Zq1641/dunyan/issues)），经核实后作者将公开致谢并复盘！
+
+---
+
+## 🖼️ 界面预览
+
+| 首页 · 观己与读人双入口 | 观己 · 八宫排盘隐写加密 | 读人 · 暗黑曜石阅后即焚防窥视窗 |
+| :---: | :---: | :---: |
+| <img src="ui_references/01_%E9%A6%96%E9%A1%B5_%E8%A7%82%E5%B7%B1%E8%AF%BB%E4%BA%BA.jpg" width="280" alt="首页观己读人" /> | <img src="ui_references/02_%E8%A7%82%E5%B7%B1_%E5%8A%A0%E5%AF%86%E5%8F%91%E9%80%81%E9%A1%B5.jpg" width="280" alt="观己加密发送页" /> | <img src="ui_references/03_%E8%AF%BB%E4%BA%BA_%E8%A7%A3%E5%AF%86%E9%98%85%E5%90%8E%E5%8D%B3%E7%84%9A%E9%A1%B5.jpg" width="280" alt="读人解密阅后即焚页" /> |
 
 ---
 
@@ -138,3 +150,11 @@ python3 tests/test_release_gate.py
 - **联系邮箱**：zengqiang5@gmail.com
 - **开源协议**：[MIT License](./LICENSE)
 - **GitHub 仓库**：https://github.com/Zq1641/dunyan
+
+---
+
+<div align="center">
+
+**如果你觉得这个“国风隐写 × 现代密码学”硬核小工具有意思，欢迎点亮右上角 ⭐ Star 支持！**
+
+</div>
