@@ -1,0 +1,23 @@
+# 遁言本地运行私密文件（绝对禁止提交到公开仓库）
+.dunyan_config.json
+.dunyan_identity.json
+.dunyan_burned.sqlite3
+*.sqlite3
+*.db
+*.key
+
+# 打包发布产物（请上传至 GitHub Releases，勿直接提交到源码树）
+release/
+
+# Python 编译与测试缓存
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# macOS 系统与日志杂项
+.DS_Store
+._*
+*.log
