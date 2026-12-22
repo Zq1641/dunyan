@@ -14,7 +14,7 @@
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20external-1E1C1A?style=flat-square)](#-repository-structure)
 [![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555?style=flat-square)](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0)
 
-[Download v2.0.0 Releases](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0) · [Public Cryptanalysis Challenge](#-public-cryptanalysis--ai-cracking-challenge) · [UI Showcase](#-ui-showcase)
+[Download v2.0.0 Releases](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0) · [How to Use](#-how-to-use-practical-step-by-step-guide) · [Public Cryptanalysis Challenge](#-public-cryptanalysis--ai-cracking-challenge) · [UI Showcase](#-ui-showcase)
 
 </div>
 
@@ -51,6 +51,35 @@ Cryptographers, security researchers, and AI / AGI enthusiasts are warmly invite
 | Home: Dual Portal (观己 / 读人) | Encrypt: Eight-Palace Steganography | Decrypt: Burn-After-Reading Vault |
 | :---: | :---: | :---: |
 | <img src="ui_references/01_%E9%A6%96%E9%A1%B5_%E8%A7%82%E5%B7%B1%E8%AF%BB%E4%BA%BA.jpg" width="280" alt="Home Dual Portal" /> | <img src="ui_references/02_%E8%A7%82%E5%B7%B1_%E5%8A%A0%E5%AF%86%E5%8F%91%E9%80%81%E9%A1%B5.jpg" width="280" alt="Encrypt View" /> | <img src="ui_references/03_%E8%AF%BB%E4%BA%BA_%E8%A7%A3%E5%AF%86%E9%98%85%E5%90%8E%E5%8D%B3%E7%84%9A%E9%A1%B5.jpg" width="280" alt="Decrypt Burn-After-Reading View" /> |
+
+---
+
+## 📖 How to Use (Practical Step-by-Step Guide)
+
+<div align="center">
+  <img src="docs/dunyan_usage_guide_en.png" width="100%" alt="Dunyan v2.0 4-Step Practical Usage Guide" />
+</div>
+
+### Step 1 · Exchange Your 30-Hanzi Public Seal (`玄印`) Once
+- Open Dunyan on the **recipient's device** and click **本机印信** in the bottom-right status bar (or open **Settings** ⚙) to copy your 30-character pure-Hanzi X25519 Public Seal (e.g., `玄印·XXXX·XXXX·...`).
+- Your matching private key never leaves the device—it is sealed with your machine's hardware fingerprint in `.dunyan_identity.json` (`0600`).
+- On the **sender's device**, save the recipient's seal in **Settings → 常用缘主印信** for one-click reuse, or paste it directly into **缘主印信** on the **观己 (Encrypt)** screen. *(Leave it blank only when testing encryption/decryption on your own machine.)*
+
+### Step 2 · Encrypt & Send in **观己 (GuanJi)**
+1. **Pick 1 of 8 Palaces** (`亲友 / 学业 / 事业 / 财运 / 婚姻 / 运程 / 健康 / 性格`) — remember which one you picked; it serves as a hidden shared factor alongside the passphrase (output words hop uniformly at **12.5%** across all 8 palaces, so outsiders cannot infer your choice).
+2. **Generate a High-Entropy Passphrase (`姓名`)**: Click **随机符** (`133.5-bit` ASCII) or **随机字** (`142.5-bit` Hanzi). Weak secrets under `52 bit` are rejected automatically. Use the dedicated **复制** button (marked concealed/transient on macOS, auto-clears clipboard after 30s) and share the passphrase with your recipient out-of-band.
+3. **Enter Plaintext (`求测事由`)**: Type up to **100 printable English ASCII characters** (letters, digits, spaces, punctuation).
+4. **Click 「起卦批命」 & Send**: Dunyan encrypts locally, weaves the classical Chinese fortune essay, runs a mandatory pre-output lossless check, and displays the exact **Beijing Time (`YYYY-MM-DD HH:MM`)**. Copy and send the Chinese essay over any ordinary channel (WeChat, SMS, email, etc.).
+
+### Step 3 · Offline Decrypt & Burn-After-Reading in **读人 (DuRen)**
+1. Open **读人 (DuRen)** on the **recipient's device** (runs 100% offline with zero LLM or network calls).
+2. **Paste the Chinese Fortune Essay** into the top box, then select the **same Palace** (`八宫通道`) and enter the shared **Passphrase (`命主名讳`)**.
+3. **Enter the Sender's Beijing Time (`YYYY-MM-DD HH:MM`)**: Time is quantized into traditional **2-hour Chinese Shichen windows** (e.g., `21:00–22:59` are both *Haishen* `亥时`; note `23:00` advances to the next day's *Zishi*). As long as the sender and receiver time fall in the same 2-hour Shichen, decryption succeeds—even days later!
+4. **Click 「解卦推演」**: The original English plaintext appears inside the **15-second dark obsidian burn-after-reading vault** (copy-disabled, auto-blurs on window unfocus, hardcoded `NSWindowSharingNone` anti-capture on macOS). Once read, the message fingerprint is permanently locked in local SQLite so it cannot be re-opened on that device.
+
+### Step 4 · Key Rotation & Operational Tips
+- **Forward Secrecy via Key Rotation**: Open **Settings → 轮换印信** (confirm twice) anytime to permanently destroy your old X25519 private key and generate a fresh 30-Hanzi seal. Any previously intercepted messages encrypted to the old seal become mathematically unrecoverable forever.
+- **Offline vs. Optional Local Ollama Mode**: Default mode uses zero network calls (`纯本地离线模式`). If you want smoother literary prose on the sender side without touching cloud servers, switch to **自定义大模型润色模式** and select the **Ollama (`127.0.0.1:11434`)** preset—only encrypted Hanzi anchor words ever reach the model, never plaintext or keys.
 
 ---
 
