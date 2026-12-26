@@ -66,6 +66,7 @@ jobs:
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
           ls -lh artifacts/windows-installer artifacts/linux-deb
           gh release upload "$TAG" \
+            -R "${{ github.repository }}" \
             artifacts/windows-installer/*.exe \
             artifacts/linux-deb/*.deb \
             --clobber
