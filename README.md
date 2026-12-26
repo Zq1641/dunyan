@@ -139,10 +139,16 @@ flowchart TD
 
 ## Quick Start
 
-### Option 1: Install Desktop Release (Recommended)
-- **macOS**: Download `Dunyan-v3.0.0-macOS.dmg` from [GitHub Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0), open it, and drag **遁言.app** to **Applications** (built with native Swift/Cocoa/non-persistent `WKWebView` and hardcoded `NSWindowSharingNone`).
-- **Windows**: Download and extract `Dunyan-v3.0.0-Windows.zip`, then run `一键安装遁言.bat` (or launch directly in portable mode).
-- **Linux**: Download and extract `Dunyan-v3.0.0-Linux.tar.gz`, then run `./install.sh`.
+### Option 1: Dual-Track Desktop Releases (Recommended)
+Every release provides **two parallel tracks** from [GitHub Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0) so both everyday users and security auditors are covered:
+
+| Platform | Native Installer (Light Shell + Plain-Text Auditable Core) | Lightweight Portable / Source Track (~420 KB) |
+| :--- | :--- | :--- |
+| **macOS** | **`Dunyan-v3.0.0-macOS.dmg`** — native Swift/Cocoa/incognito `WKWebView` + hardcoded `NSWindowSharingNone` anti-screenshot | Run directly from source (`python3 run_dunyan.py`) |
+| **Windows** | **`Dunyan-v3.0.0-Windows-Setup.exe`** (~12 MB) — native Edge WebView2 shell + official signed Python Embeddable + Win32 **`WDA_EXCLUDEFROMCAPTURE`** anti-screenshot & `Win+V` history block *(unsigned OSS build: click "More info → Run anyway" on first SmartScreen prompt)* | **`Dunyan-v3.0.0-Windows.zip`** — pure plain-text source + `.bat`/`.vbs` launchers (zero binaries) |
+| **Linux** | **`Dunyan-v3.0.0-Linux.deb`** — native GTK3/WebKit2GTK ephemeral window shell + desktop launcher (auto-falls back to system browser if WebKit2GTK is absent) | **`Dunyan-v3.0.0-Linux.tar.gz`** — pure plain-text source + `install.sh` |
+
+> **Why this dual-track design?** Instead of bundling Python as a PyInstaller black-box `.exe` (which bloats binaries and triggers frequent AV false positives), the native Windows & Linux installers pair a tiny signed/auditable runtime shell with the **exact same plain-text `dunyan_core/` source** inside the install folder.
 
 ### Option 2: Run Offline from Source (Python 3.10+, 0 Dependencies)
 ```bash

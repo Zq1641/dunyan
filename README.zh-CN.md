@@ -140,10 +140,16 @@ flowchart TD
 
 ## 快速开始（Quick Start）
 
-### 方式一：直接安装桌面版（推荐）
-- **macOS**：前往 [GitHub Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0) 下载 `Dunyan-v3.0.0-macOS.dmg`，双击打开后将 **遁言.app** 拖入右侧 **Applications** 文件夹即可（原生硬编码全窗口防截屏）。
-- **Windows**：下载解压 `Dunyan-v3.0.0-Windows.zip`，运行 `一键安装遁言.bat`（或便携启动脚本）。
-- **Linux**：下载解压 `Dunyan-v3.0.0-Linux.tar.gz`，运行 `./install.sh`。
+### 方式一：双轨桌面安装包（推荐）
+前往 [GitHub Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0) 按需选择：**大众用户选「原生轻壳安装版」双击即用**，**开发者/安全审计选「~420 KB 纯源码极客包」零二进制透明可查**。
+
+| 平台 | 标准安装版（原生轻壳 + 明文可审计内核） | 纯源码轻量包（~420 KB，零二进制） |
+| :--- | :--- | :--- |
+| **macOS** | **`Dunyan-v3.0.0-macOS.dmg`** — 原生 Swift/Cocoa/无痕 `WKWebView` + 硬编码 `NSWindowSharingNone` 防截屏 | 直接源码运行 `python3 run_dunyan.py` |
+| **Windows** | **`Dunyan-v3.0.0-Windows-Setup.exe`**（约 12 MB）— 原生 Edge WebView2 轻壳 + 微软/Python 官方签名 Embeddable 内核 + Win32 **`WDA_EXCLUDEFROMCAPTURE`** 硬防截屏与 `Win+V` 剪贴板屏蔽 *（开源未购商业签名，首次 SmartScreen 提示点「更多信息 → 仍要运行」即可）* | **`Dunyan-v3.0.0-Windows.zip`** — 纯明文源码 + `.bat`/`.vbs` 启动脚本 |
+| **Linux** | **`Dunyan-v3.0.0-Linux.deb`** — 原生 GTK3/WebKit2GTK 无痕轻壳 + 桌面图标（精简系统缺 WebKit2GTK 时自动回退系统浏览器） | **`Dunyan-v3.0.0-Linux.tar.gz`** — 纯明文源码 + `install.sh` |
+
+> **为什么坚持“原生轻壳 + 明文内核”而不是 PyInstaller？** PyInstaller 黑盒单文件极易触发杀毒软件误报且无法审计；而遁言在安装目录下保留完整明文 `dunyan_core/` 源码，搭配官方签名 Python 运行时与系统自带 WebView，兼顾**开箱即用、极低误报、窗口级防截屏与 100% 可审计性**。
 
 ### 方式二：从源码直接离线运行（仅需 Python 3.10+，0 第三方依赖）
 ```bash

@@ -38,6 +38,15 @@
       });
       return true;
     }
+    if (window.chrome && window.chrome.webview && window.chrome.webview.postMessage) {
+      window.chrome.webview.postMessage({
+        type: "copyText",
+        text: String(text),
+        sensitive,
+        clearAfterSeconds,
+      });
+      return true;
+    }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
       if (sensitive) {
