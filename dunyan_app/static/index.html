@@ -17,6 +17,13 @@
           <span class="brand-title">遁言</span>
         </div>
         <div class="top-actions">
+          <button id="btn-open-guide" class="icon-btn" title="配对与使用须知" aria-label="配对与使用须知">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9.5"/>
+              <path d="M9.6 9.3a2.6 2.6 0 0 1 4.9.9c0 1.8-2.5 2.4-2.5 3.8"/>
+              <circle cx="12" cy="17.3" r="0.6" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
           <button id="btn-open-settings" class="icon-btn" title="设置" aria-label="设置">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6">
               <circle cx="12" cy="12" r="3.2"/>
@@ -74,6 +81,10 @@
             </div>
           </button>
         </div>
+        <div class="pairing-hint">
+          <span>首次通信建议双方电脑面对面手动交换「印信」与「高熵名讳」，切勿经网络发送</span>
+          <button id="btn-open-guide-inline" class="text-btn pairing-link" type="button">查看配对指引</button>
+        </div>
       </main>
 
       <footer class="status-bar">
@@ -103,6 +114,7 @@
           <span>北京时间 <strong id="gj-bj-time">--</strong></span>
           <span class="divider-sm">|</span>
           <span id="gj-bazi">--</span>
+          <span id="gj-shichen-warn" class="shichen-warn hidden"></span>
         </div>
         <div class="top-actions">
           <button class="icon-btn open-settings-btn" title="设置" aria-label="设置">
@@ -147,7 +159,7 @@
               <label for="gj-plaintext">求测事由</label>
               <span id="gj-char-counter" class="counter">0 / 100</span>
             </div>
-            <textarea id="gj-plaintext" rows="2" maxlength="100" placeholder="请输入所问之事" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+            <textarea id="gj-plaintext" rows="2" maxlength="100" placeholder="支持中文、英文、数字与常见标点（禁 Emoji）" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
           </div>
           <button id="btn-encrypt" class="primary-seal-btn" type="button">起卦批命</button>
         </div>
@@ -175,6 +187,16 @@
 
           <div id="gj-output" class="fortune-output placeholder-text">
             择定所问之宫、填写姓名与求测事由后，点击「起卦批命」排盘解象。
+          </div>
+
+          <div id="gj-style-bar" class="style-switcher-bar">
+            <span class="style-label">排版样式：</span>
+            <div class="style-btn-group">
+              <button class="mini-gen-btn style-btn active" data-style="classic" type="button" disabled>典藏四段体</button>
+              <button class="mini-gen-btn style-btn" data-style="epistle" type="button" disabled>尺牍札记体</button>
+              <button class="mini-gen-btn style-btn" data-style="oracle" type="button" disabled>签文断语体</button>
+            </div>
+            <button id="btn-rephrase-fortune" class="mini-gen-btn" type="button" disabled title="保持加密锚点词不变，仅随机重新抽取古风措辞">换一版措辞</button>
           </div>
 
           <div class="panel-foot">
@@ -214,6 +236,7 @@
           <textarea id="dr-fortune" rows="5" placeholder="在此粘贴命理批注……" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
           <div class="paste-foot">
             <span id="dr-paste-count">字数：0</span>
+            <span id="dr-paste-inspect" class="paste-inspect"></span>
             <span>本机离线推演</span>
           </div>
         </div>
@@ -228,7 +251,13 @@
             <input id="dr-name" type="text" placeholder="请输入命主名讳" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
           </div>
           <div class="field-group">
-            <label for="dr-time">起卦北京时间（年月日时）</label>
+            <div class="label-row">
+              <label for="dr-time">起卦北京时间（年月日时）</label>
+              <div class="name-gen-group">
+                <button id="btn-time-prev" class="mini-gen-btn" type="button" title="回退一个时辰（-2小时）">-1时辰</button>
+                <button id="btn-time-next" class="mini-gen-btn" type="button" title="前进一个时辰（+2小时）">+1时辰</button>
+              </div>
+            </div>
             <input id="dr-time" type="text" placeholder="YYYY-MM-DD HH:MM" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
           </div>
           <button id="btn-decrypt" class="primary-seal-btn" type="button">解卦推演</button>
@@ -244,6 +273,8 @@
             </div>
             <div class="burn-controls">
               <span id="burn-timer" class="burn-timer hidden">倒计时 15s</span>
+              <button id="btn-peek-toggle" class="burn-now-btn hidden" type="button" title="防肩窥遮罩切换（默认模糊，点击显示或隐藏）">显示原意</button>
+              <button id="btn-burn-extend" class="burn-now-btn hidden" type="button" title="每条密文仅限续读一次，延长 30 秒">+30s 续读</button>
               <button id="btn-burn-now" class="burn-now-btn hidden" type="button">立即焚毁</button>
             </div>
           </div>
@@ -269,8 +300,16 @@
             <code id="set-local-code">--</code>
             <div class="code-btn-group">
               <button id="btn-copy-code-modal" class="outline-btn" type="button">复制印信</button>
-              <button id="btn-rotate-identity" class="outline-btn danger-outline" type="button" title="立即销毁旧私钥并生成全新印信（历史旧密文将永久不可解）">轮换印信</button>
+              <button id="btn-rotate-identity" class="outline-btn danger-outline" type="button" title="轮换并生成全新印信（可选择是否保留旧私钥过渡期）">轮换印信</button>
             </div>
+          </div>
+          <div class="rotate-grace-row">
+            <label for="set-rotate-grace">轮换策略</label>
+            <select id="set-rotate-grace">
+              <option value="0">立即销毁旧私钥（严格前向保密）</option>
+              <option value="24">保留旧私钥 24 小时过渡（到期自动销毁）</option>
+              <option value="168">保留旧私钥 7 天过渡（到期自动销毁）</option>
+            </select>
           </div>
         </div>
 
@@ -306,7 +345,10 @@
                   <option value="openrouter">OpenRouter</option>
                   <option value="anthropic">Claude（Anthropic 原生）</option>
                   <option value="gemini">Google Gemini（原生）</option>
-                  <option value="ollama">本地 Ollama（零联网大模型）</option>
+                  <option value="ollama">本地 Ollama（零联网 · 11434）</option>
+                  <option value="lmstudio">本地 LM Studio（零联网 · 1234）</option>
+                  <option value="llamacpp">本地 llama.cpp（零联网 · 8080）</option>
+                  <option value="vllm">本地 vLLM / MLX-LM（零联网 · 8000）</option>
                 </select>
               </div>
               <div class="field-group">
@@ -321,14 +363,18 @@
 
             <div class="field-group">
               <label for="set-llm-url">API Base URL（自由填写）</label>
-              <input id="set-llm-url" type="text" placeholder="填入服务商 API 基础地址" />
+              <input id="set-llm-url" type="text" placeholder="填入服务商或本地模型 API 地址（本机可省 /v1）" />
             </div>
             <div class="field-group">
-              <label for="set-llm-model">模型 ID（自由填写，不作限制）</label>
-              <input id="set-llm-model" type="text" placeholder="如 deepseek-chat / deepseek-flash / gpt-4o-mini / qwen-plus" />
+              <label for="set-llm-model">模型 ID（自由填写，支持本地一键拉取）</label>
+              <div class="model-input-row">
+                <input id="set-llm-model" type="text" list="discovered-models-list" placeholder="如 qwen2.5:7b / deepseek-chat / gpt-4o-mini" />
+                <button id="btn-discover-models" class="outline-btn" type="button">拉取模型</button>
+              </div>
+              <datalist id="discovered-models-list"></datalist>
             </div>
             <div class="field-group">
-              <label for="set-llm-key">API Key（本地 Ollama 可留空）</label>
+              <label for="set-llm-key">API Key（本地部署可留空）</label>
               <input id="set-llm-key" type="password" placeholder="sk-..." />
             </div>
             <div class="test-llm-row">
@@ -351,7 +397,7 @@
         <div class="settings-section about-section">
           <h3>关于遁言</h3>
           <div class="about-card">
-            <div><strong>版本</strong>：遁言（Dunyan）v2.0.0</div>
+            <div><strong>版本</strong>：遁言（Dunyan）v3.0.0</div>
             <div><strong>作者</strong>：ponydawu</div>
             <div><strong>邮箱</strong>：<a href="mailto:zengqiang5@gmail.com">zengqiang5@gmail.com</a></div>
             <div><strong>开源仓库</strong>：<a href="https://github.com/Zq1641/dunyan" target="_blank" rel="noopener noreferrer">https://github.com/Zq1641/dunyan</a></div>
@@ -360,6 +406,44 @@
       </div>
       <div class="modal-foot">
         <button id="btn-save-settings" class="primary-seal-btn small" type="button">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 配对与使用须知弹窗 ==================== -->
+  <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>遁言 · 配对与使用须知</h2>
+        <button id="btn-close-guide" class="icon-btn" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-section">
+          <h3>第零步 · 面对面绝对安全配对（核心前提）</h3>
+          <div class="guide-card">
+            <p class="guide-lead">首次使用前，双方应在<strong>完全离线、面对面</strong>的物理环境下完成配对，交换两项凭据：</p>
+            <ul class="guide-list">
+              <li><strong>本机印信（玄印·…）</strong>：交给发送方，用于<strong>固定唯一的接收设备</strong>（密文仅能由该电脑硬件封存的私钥解开）。</li>
+              <li><strong>高熵名讳（暗号）</strong>：双方共同持有，用于<strong>固定唯一的密文发送来源</strong>（建议点击「随机符 / 随机字」生成）。</li>
+            </ul>
+            <p class="guide-warn">铁律：两台电脑当面并排、<strong>纯手动互相输入</strong>交换，切勿通过微信、短信、邮件或任何网络形式发送。录入完成后各自拿走即可。</p>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>日常收发四步流程</h3>
+          <div class="guide-card">
+            <ol class="guide-list">
+              <li><strong>观己起卦</strong>：选定八宫通道、填写已配对的对方印信与高熵名讳，输入英文明文并生成古风批命。</li>
+              <li><strong>公开信道发送</strong>：将生成的纯汉字批命全文与当前北京时辰通过任意普通聊天软件发给对方。</li>
+              <li><strong>读人离线解卦</strong>：接收方粘贴批命、选择同一八宫、填入约定名讳与发送北京时间，全程纯本地离线解密。</li>
+              <li><strong>阅后即焚</strong>：解卦后在暗黑曜石视窗呈现明文并倒计时焚毁，该密文指纹永久锁死在本机不可复测。</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btn-confirm-guide" class="primary-seal-btn small" type="button">已知晓</button>
       </div>
     </div>
   </div>

@@ -7,9 +7,12 @@
   let contactsCache = [];
   let burnInterval = null;
   let burnSecondsLeft = 0;
+  let burnExtended = false;
+  let burnPeekRevealed = false;
   let strengthTimer = null;
   let rotateConfirmTimer = null;
   let rotateArmed = false;
+  let currentStyle = "classic";
 
   const metaEl = document.querySelector('meta[name="dunyan-token"]');
   const sessionToken = metaEl ? metaEl.getAttribute("content") || "" : "";
@@ -94,6 +97,16 @@
 
       $("gj-bj-time").textContent = data.beijing_time_short;
       $("gj-bazi").textContent = data.bazi_text;
+      const shichenWarnEl = $("gj-shichen-warn");
+      if (shichenWarnEl) {
+        if (typeof data.shichen_minutes_left === "number" && data.shichen_minutes_left <= 10) {
+          shichenWarnEl.textContent = `距换时辰约 ${data.shichen_minutes_left} 分钟`;
+          shichenWarnEl.classList.remove("hidden");
+        } else {
+          shichenWarnEl.textContent = "";
+          shichenWarnEl.classList.add("hidden");
+        }
+      }
 
       $("p-year").textContent = data.pillars.year + "年";
       $("p-month").textContent = data.pillars.month + "月";
@@ -193,13 +206,21 @@
 
     const pt = $("gj-plaintext");
     const counter = $("gj-char-counter");
+    const utf8Encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
     pt.addEventListener("input", () => {
       const val = pt.value;
-      counter.textContent = `${val.length} / 100`;
-      const hasNonAscii = /[^\x20-\x7E]/.test(val);
-      counter.classList.toggle("warn", hasNonAscii || val.length > 100);
-      if (hasNonAscii) {
-        showError("gj-error", "所填字符格式不符，请检查输入内容。");
+      if (/^[\x20-\x7E]*$/.test(val)) {
+        counter.textContent = `${val.length} / 100 字符`;
+        counter.classList.toggle("warn", val.length > 100);
+        hideError("gj-error");
+        return;
+      }
+      const hasForbidden = /[\uD800-\uDFFF\u2600-\u27BF\uFE0E\uFE0F\u200D\x00-\x1F\x7F]/.test(val);
+      const byteLen = utf8Encoder ? utf8Encoder.encode(val).length : val.length * 3;
+      counter.textContent = `UTF-8 ${byteLen} B（约 ≤87 B）`;
+      counter.classList.toggle("warn", hasForbidden || byteLen > 120);
+      if (hasForbidden) {
+        showError("gj-error", "暂不支持 Emoji 或控制字符，请输入中文、英文、数字与常见标点。");
       } else {
         hideError("gj-error");
       }
@@ -246,6 +267,13 @@
         out.classList.remove("placeholder-text");
         out.textContent = data.fortune_text;
         $("btn-copy-fortune").disabled = false;
+        currentStyle = "classic";
+        document.querySelectorAll(".style-btn").forEach((b) => {
+          b.disabled = false;
+          b.classList.toggle("active", b.getAttribute("data-style") === "classic");
+        });
+        const rephraseBtn = $("btn-rephrase-fortune");
+        if (rephraseBtn) rephraseBtn.disabled = false;
         $("gj-foot-note").textContent = "一时辰内卦象有效 · 排盘校核无误";
 
         if (data.weaver_mode === "llm") {
@@ -269,6 +297,47 @@
       await copyToClipboard(text, { sensitive: false });
       showToast("已复制批注全文，请在同一时辰内发送");
     });
+
+    async function applyFortuneStyle(style) {
+      const out = $("gj-output");
+      if (!out || out.classList.contains("placeholder-text")) return;
+      const currentText = out.textContent;
+      if (!currentText.trim()) return;
+      try {
+        const res = await apiFetch("/api/guanji/reformat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fortune_text: currentText, style }),
+        });
+        const data = await res.json();
+        if (!data.ok || !data.fortune_text) {
+          showToast(data.error || "切换排版失败");
+          return;
+        }
+        currentStyle = data.style || style;
+        out.textContent = data.fortune_text;
+        document.querySelectorAll(".style-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-style") === currentStyle);
+        });
+        showToast(
+          style === currentStyle ? "已更新批注措辞与排版（密文核心未变）" : "已切换古风排版样式"
+        );
+      } catch (err) {
+        showToast(`切换失败：${err.message}`);
+      }
+    }
+
+    document.querySelectorAll(".style-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const st = btn.getAttribute("data-style") || "classic";
+        applyFortuneStyle(st);
+      });
+    });
+
+    const rephraseBtn = $("btn-rephrase-fortune");
+    if (rephraseBtn) {
+      rephraseBtn.addEventListener("click", () => applyFortuneStyle(currentStyle));
+    }
   }
 
   // ==================== 读人：离线推演 + 阅后即焚 ====================
@@ -278,12 +347,26 @@
       burnInterval = null;
     }
     burnSecondsLeft = 0;
+    burnExtended = false;
+    burnPeekRevealed = false;
     const card = $("burn-card");
     const reveal = $("dr-reveal");
     card.classList.add("dormant");
     card.classList.remove("blurred");
+    card.classList.remove("peek-masked");
     $("burn-timer").classList.add("hidden");
     $("btn-burn-now").classList.add("hidden");
+    const peekBtn = $("btn-peek-toggle");
+    if (peekBtn) {
+      peekBtn.classList.add("hidden");
+      peekBtn.textContent = "显示原意";
+    }
+    const extendBtn = $("btn-burn-extend");
+    if (extendBtn) {
+      extendBtn.classList.add("hidden");
+      extendBtn.disabled = false;
+      extendBtn.textContent = "+30s 续读";
+    }
     reveal.textContent = silent
       ? "等待解卦推演……推演后将在此呈现原意，15 秒后自动焚毁清屏。"
       : "已焚毁清屏。此卦天机已泄，不可复测。";
@@ -297,11 +380,24 @@
     const burnBtn = $("btn-burn-now");
 
     card.classList.remove("dormant");
+    card.classList.add("peek-masked");
+    burnPeekRevealed = false;
     reveal.textContent = englishText;
     burnSecondsLeft = 15;
     timerEl.textContent = `倒计时 ${burnSecondsLeft}s`;
     timerEl.classList.remove("hidden");
     burnBtn.classList.remove("hidden");
+    const peekBtn = $("btn-peek-toggle");
+    if (peekBtn) {
+      peekBtn.textContent = "显示原意";
+      peekBtn.classList.remove("hidden");
+    }
+    const extendBtn = $("btn-burn-extend");
+    if (extendBtn) {
+      extendBtn.disabled = false;
+      extendBtn.textContent = "+30s 续读";
+      extendBtn.classList.remove("hidden");
+    }
 
     burnInterval = setInterval(() => {
       burnSecondsLeft -= 1;
@@ -314,17 +410,80 @@
     }, 1000);
   }
 
+  function shiftBeijingTimeStr(str, deltaHours) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2})(?::(\d{2}))?(?::(\d{2}))?$/.exec((str || "").trim());
+    if (!m) return null;
+    const year = Number(m[1]);
+    const month = Number(m[2]);
+    const day = Number(m[3]);
+    const hour = Number(m[4]);
+    const minute = Number(m[5] || "0");
+    const dt = new Date(Date.UTC(year, month - 1, day, hour + deltaHours, minute));
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())} ${pad(dt.getUTCHours())}:${pad(dt.getUTCMinutes())}`;
+  }
+
   function initDuRen() {
     const pasteBox = $("dr-fortune");
+    const inspectEl = $("dr-paste-inspect");
+    let inspectTimer = null;
+
+    async function runInspect(text) {
+      if (!inspectEl) return;
+      if (!text.trim()) {
+        inspectEl.textContent = "";
+        inspectEl.className = "paste-inspect";
+        return;
+      }
+      try {
+        const res = await apiFetch("/api/duren/inspect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fortune_text: text }),
+        });
+        const data = await res.json();
+        if (!data.ok) return;
+        inspectEl.textContent = data.message || "";
+        inspectEl.className =
+          "paste-inspect " + (data.status === "ok" ? "ok" : data.status === "empty" ? "" : "warn");
+      } catch (_) {
+        // 忽略只读预扫瞬时异常
+      }
+    }
+
     pasteBox.addEventListener("input", () => {
       $("dr-paste-count").textContent = `字数：${pasteBox.value.length}`;
+      clearTimeout(inspectTimer);
+      const val = pasteBox.value;
+      inspectTimer = setTimeout(() => runInspect(val), 200);
     });
 
     $("btn-clear-paste").addEventListener("click", () => {
       pasteBox.value = "";
       $("dr-paste-count").textContent = "字数：0";
+      clearTimeout(inspectTimer);
+      if (inspectEl) {
+        inspectEl.textContent = "";
+        inspectEl.className = "paste-inspect";
+      }
       hideError("dr-error");
     });
+
+    const shiftTime = (deltaHours) => {
+      const timeInput = $("dr-time");
+      const shifted = shiftBeijingTimeStr(timeInput.value, deltaHours);
+      if (!shifted) {
+        showError("dr-error", "北京时间格式无效，示例：2026-12-19 21:18");
+        return;
+      }
+      hideError("dr-error");
+      timeInput.value = shifted;
+      showToast(`已调整为 ${shifted}（${deltaHours > 0 ? "+1" : "-1"} 时辰）`);
+    };
+    const prevBtn = $("btn-time-prev");
+    const nextBtn = $("btn-time-next");
+    if (prevBtn) prevBtn.addEventListener("click", () => shiftTime(-2));
+    if (nextBtn) nextBtn.addEventListener("click", () => shiftTime(2));
 
     const burnCard = $("burn-card");
     burnCard.addEventListener("copy", (e) => e.preventDefault());
@@ -345,6 +504,30 @@
       burnPlaintextNow(false);
       showToast("已立即焚毁并清屏");
     });
+
+    const togglePeekMask = () => {
+      if (burnCard.classList.contains("dormant")) return;
+      burnPeekRevealed = !burnPeekRevealed;
+      burnCard.classList.toggle("peek-masked", !burnPeekRevealed);
+      const peekBtn = $("btn-peek-toggle");
+      if (peekBtn) peekBtn.textContent = burnPeekRevealed ? "隐藏遮罩" : "显示原意";
+    };
+    const peekBtnEl = $("btn-peek-toggle");
+    if (peekBtnEl) peekBtnEl.addEventListener("click", togglePeekMask);
+    $("dr-reveal").addEventListener("click", togglePeekMask);
+
+    const extendBtnEl = $("btn-burn-extend");
+    if (extendBtnEl) {
+      extendBtnEl.addEventListener("click", () => {
+        if (burnExtended || burnSecondsLeft <= 0) return;
+        burnExtended = true;
+        burnSecondsLeft += 30;
+        $("burn-timer").textContent = `倒计时 ${burnSecondsLeft}s`;
+        extendBtnEl.disabled = true;
+        extendBtnEl.textContent = "已续读";
+        showToast("已延长 30 秒阅读时间（仅限一次）");
+      });
+    }
 
     $("btn-decrypt").addEventListener("click", async () => {
       hideError("dr-error");
@@ -433,7 +616,32 @@
     anthropic: { protocol: "anthropic", base_url: "https://api.anthropic.com", model: "claude-3-5-sonnet-latest" },
     gemini: { protocol: "gemini", base_url: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-2.5-flash" },
     ollama: { protocol: "openai", base_url: ["http:", "", "127.0.0.1:11434", "v1"].join("/"), model: "qwen2.5:7b" },
+    lmstudio: { protocol: "openai", base_url: ["http:", "", "127.0.0.1:1234", "v1"].join("/"), model: "" },
+    llamacpp: { protocol: "openai", base_url: ["http:", "", "127.0.0.1:8080", "v1"].join("/"), model: "" },
+    vllm: { protocol: "openai", base_url: ["http:", "", "127.0.0.1:8000", "v1"].join("/"), model: "" },
   };
+  const LOCAL_PRESET_KEYS = new Set(["ollama", "lmstudio", "llamacpp", "vllm"]);
+
+  function detectPresetKey(llm) {
+    const proto = (llm.protocol || "openai").toLowerCase();
+    const url = (llm.base_url || "").trim().replace(/\/+$/, "").toLowerCase();
+    if (!url) return "custom";
+    for (const [key, preset] of Object.entries(LLM_PRESETS)) {
+      const pUrl = preset.base_url.replace(/\/+$/, "").toLowerCase();
+      if (preset.protocol === proto && (url === pUrl || url === pUrl.replace(/\/v1$/, ""))) {
+        return key;
+      }
+    }
+    return "custom";
+  }
+
+  function updateKeyPlaceholder(presetKey) {
+    const keyInput = $("set-llm-key");
+    if (!keyInput) return;
+    keyInput.placeholder = LOCAL_PRESET_KEYS.has(presetKey)
+      ? "本地部署无需 API Key（可留空）"
+      : "sk-...";
+  }
 
   function syncModePanel() {
     const isLlm = $("mode-llm").checked;
@@ -456,11 +664,13 @@
     const mode = data.llm.mode === "llm" ? "llm" : "offline";
     $("mode-offline").checked = mode === "offline";
     $("mode-llm").checked = mode === "llm";
-    $("set-llm-preset").value = "custom";
+    const detectedPreset = detectPresetKey(data.llm);
+    $("set-llm-preset").value = detectedPreset;
     $("set-llm-protocol").value = data.llm.protocol || "openai";
     $("set-llm-url").value = data.llm.base_url || "";
     $("set-llm-model").value = data.llm.model || "";
     $("set-llm-key").value = data.llm.api_key || "";
+    updateKeyPlaceholder(detectedPreset);
     $("test-llm-status").textContent = "";
     $("test-llm-status").className = "test-llm-status";
     syncModePanel();
@@ -478,12 +688,64 @@
 
     $("set-llm-preset").addEventListener("change", () => {
       const key = $("set-llm-preset").value;
+      updateKeyPlaceholder(key);
       const preset = LLM_PRESETS[key];
       if (!preset) return;
       $("set-llm-protocol").value = preset.protocol;
       $("set-llm-url").value = preset.base_url;
       $("set-llm-model").value = preset.model;
+      if (LOCAL_PRESET_KEYS.has(key) && $("set-llm-key").value === "********") {
+        $("set-llm-key").value = "";
+      }
     });
+
+    const discoverBtn = $("btn-discover-models");
+    if (discoverBtn) {
+      discoverBtn.addEventListener("click", async () => {
+        const statusEl = $("test-llm-status");
+        const datalist = $("discovered-models-list");
+        discoverBtn.disabled = true;
+        statusEl.className = "test-llm-status";
+        statusEl.textContent = "正在探测可用模型…";
+        try {
+          const res = await apiFetch("/api/settings/discover-models", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              llm: {
+                mode: "llm",
+                protocol: $("set-llm-protocol").value,
+                base_url: $("set-llm-url").value.trim(),
+                model: $("set-llm-model").value.trim(),
+                api_key: $("set-llm-key").value.trim(),
+              },
+            }),
+          });
+          const data = await res.json();
+          if (!data.ok || !Array.isArray(data.models) || data.models.length === 0) {
+            statusEl.className = "test-llm-status err";
+            statusEl.textContent = data.message || "未发现可用模型";
+            return;
+          }
+          datalist.textContent = "";
+          data.models.forEach((m) => {
+            const opt = document.createElement("option");
+            opt.value = m;
+            datalist.appendChild(opt);
+          });
+          if (!$("set-llm-model").value.trim()) {
+            $("set-llm-model").value = data.models[0];
+          }
+          statusEl.className = "test-llm-status ok";
+          statusEl.textContent = `${data.message}，可在模型框下拉选择`;
+        } catch (err) {
+          statusEl.className = "test-llm-status err";
+          statusEl.textContent = `拉取失败：${err.message}`;
+        } finally {
+          discoverBtn.disabled = false;
+        }
+      });
+    }
 
     $("btn-close-settings").addEventListener("click", () => {
       resetRotateButton();
@@ -506,7 +768,8 @@
       const btn = $("btn-rotate-identity");
       if (!rotateArmed) {
         rotateArmed = true;
-        btn.textContent = "确认销毁旧私钥?";
+        const graceHours = Number($("set-rotate-grace") ? $("set-rotate-grace").value : 0);
+        btn.textContent = graceHours > 0 ? "确认轮换(保留过渡)?" : "确认销毁旧私钥?";
         clearTimeout(rotateConfirmTimer);
         rotateConfirmTimer = setTimeout(resetRotateButton, 4000);
         return;
@@ -514,7 +777,12 @@
       resetRotateButton();
       btn.disabled = true;
       try {
-        const res = await apiFetch("/api/identity/rotate", { method: "POST", body: "{}" });
+        const graceHours = Number($("set-rotate-grace") ? $("set-rotate-grace").value : 0);
+        const res = await apiFetch("/api/identity/rotate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ grace_hours: graceHours }),
+        });
         const data = await res.json();
         if (!data.ok || !data.local_device_code) {
           showToast(data.error || "轮换印信失败");
@@ -524,7 +792,11 @@
         $("home-device-code").textContent = localDeviceCode;
         $("set-local-code").textContent = localDeviceCode;
         renderContactsDatalist();
-        showToast("已轮换本机 X25519 印信，旧私钥已永久销毁");
+        showToast(
+          data.grace_hours > 0
+            ? `已轮换本机印信，旧私钥将在 ${data.grace_hours} 小时后自动销毁`
+            : "已轮换本机 X25519 印信，旧私钥已永久销毁"
+        );
       } catch (err) {
         showToast(`轮换失败：${err.message}`);
       } finally {
@@ -617,6 +889,18 @@
     $(id).classList.add("hidden");
   }
 
+  function initGuideModal() {
+    const modal = $("guide-modal");
+    if (!modal) return;
+    const open = () => modal.classList.remove("hidden");
+    const close = () => modal.classList.add("hidden");
+    [$("btn-open-guide"), $("btn-open-guide-inline")].forEach((el) => el && el.addEventListener("click", open));
+    [$("btn-close-guide"), $("btn-confirm-guide")].forEach((el) => el && el.addEventListener("click", close));
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) close();
+    });
+  }
+
   // ==================== 启动初始化 ====================
   $("enter-guanji").addEventListener("click", () => switchView("guanji"));
   $("enter-duren").addEventListener("click", () => switchView("duren"));
@@ -629,6 +913,7 @@
   initGuanJi();
   initDuRen();
   initSettings();
+  initGuideModal();
   refreshStatus();
   setInterval(refreshStatus, 15000);
 })();

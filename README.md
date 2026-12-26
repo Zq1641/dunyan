@@ -2,19 +2,19 @@
 
 <img src="ui_references/00_%E9%81%81%E8%A8%80APP%E5%9B%BE%E6%A0%87_icon.png" width="128" alt="Dunyan App Icon" />
 
-# Dunyan (遁言) v2.0
+# Dunyan (遁言) v3.0
 
 **Zero-Dependency Offline Classical Chinese Steganographic Cryptography Desktop App**
 
 **English** · [简体中文](./README.zh-CN.md)
 
 [![GitHub Stars](https://img.shields.io/github/stars/Zq1641/dunyan?style=flat-square&color=B83B2A)](https://github.com/Zq1641/dunyan/stargazers)
-[![Latest Release](https://img.shields.io/github/v/release/Zq1641/dunyan?style=flat-square&color=A88B59)](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0)
+[![Latest Release](https://img.shields.io/github/v/release/Zq1641/dunyan?style=flat-square&color=A88B59)](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2E7D47?style=flat-square)](./LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20external-1E1C1A?style=flat-square)](#-repository-structure)
-[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555?style=flat-square)](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555?style=flat-square)](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0)
 
-[Download v2.0.0 Releases](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0) · [How to Use](#-how-to-use-practical-step-by-step-guide) · [Public Cryptanalysis Challenge](#-public-cryptanalysis--ai-cracking-challenge) · [UI Showcase](#-ui-showcase)
+[Download v3.0.0 Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0) · [How to Use](#-how-to-use-practical-step-by-step-guide) · [Public Cryptanalysis Challenge](#-public-cryptanalysis--ai-cracking-challenge) · [UI Showcase](#-ui-showcase)
 
 </div>
 
@@ -22,7 +22,9 @@
 
 **Dunyan (遁言)** is a 100% offline, zero-dependency, ultra-lightweight cross-platform peer-to-peer steganographic encryption desktop application.
 
-On the surface, it looks like a traditional Chinese *Bazi* (Four Pillars of Destiny) fortune-telling desktop utility styled on rice paper. Beneath the surface, it implements a rigorous hybrid cryptographic pipeline built strictly on **RFC 7748 / RFC 7914 / RFC 5869 / RFC 8439**: up to 100 printable English ASCII characters are encrypted using a **two-layer hybrid key schedule (`Scrypt` bound to Solar-Term Bazi + Eight-Palace entropy + high-entropy passphrase, combined with per-message ephemeral `X25519` ECDH)** and **ChaCha20-Poly1305 AEAD**, then losslessly encoded via **dynamic Fisher-Yates shuffling and uniform 8-Palace frequency hopping (exact 12.5% per palace)** into a classical Chinese fortune-telling essay with **zero semantic correlation** to the plaintext.
+On the surface, it looks like a traditional Chinese *Bazi* (Four Pillars of Destiny) fortune-telling desktop utility styled on rice paper. Beneath the surface, it implements a rigorous hybrid cryptographic pipeline built strictly on **RFC 7748 / RFC 7914 / RFC 5869 / RFC 8439**: **Chinese and mixed Chinese/English plaintext** (up to 100 printable ASCII chars or ~29 Chinese chars with stdlib `zlib` conditional compression, strictly no Emoji, 100% backward compatible with v2.0 ASCII ciphertexts) is encrypted using a **two-layer hybrid key schedule (`Scrypt` bound to Solar-Term Bazi + Eight-Palace entropy + high-entropy passphrase, combined with per-message ephemeral `X25519` ECDH)** and **ChaCha20-Poly1305 AEAD**, then losslessly encoded via **dynamic Fisher-Yates shuffling and uniform 8-Palace frequency hopping (exact 12.5% per palace)** into a classical Chinese fortune-telling essay with **zero semantic correlation** to the plaintext.
+
+> **What's New in v3.0.0**: Face-to-face air-gapped pairing guidance (pinning the unique receiving device via `玄印` and unique source via high-entropy passphrase), **Chinese & mixed plaintext support (no Emoji)**, **3 classical formatting styles & one-click rephrase**, **local Ollama / LM Studio / llama.cpp / vLLM model discovery & `<think>` stripping**, **read-only paste pre-scan & `±1 Shichen` adjustment**, **key-rotation grace period**, **hardware AEAD sealing for local API keys**, and **shoulder-surfing blur mask with one-time `+30s` extend**.
 
 Even if the entire ciphertext is intercepted in transit and an attacker hands **100% of this open-source codebase, the full 4,096-word lexicon, and the recipient's public key** to the strongest frontier AI models or compute clusters, **nobody—and no AI—can recover a single character of the plaintext** without both the recipient's hardware-sealed private key and the high-entropy passphrase.
 
@@ -60,6 +62,13 @@ Cryptographers, security researchers, and AI / AGI enthusiasts are warmly invite
   <img src="docs/dunyan_usage_guide_en.png" width="100%" alt="Dunyan v2.0 4-Step Practical Usage Guide" />
 </div>
 
+### Step 0 · Face-to-Face Air-Gapped Pairing (Essential Prerequisite)
+Before your first encrypted exchange, both parties must complete a **completely secure initial pairing** by exchanging two distinct credentials—each locking down one side of the trust chain:
+- **Local Identity Seal (`玄印·...`)**: Shared with the sender to **pin the unique receiving device** (ciphertexts can mathematically only be decrypted by the private key sealed inside that specific physical computer).
+- **High-Entropy Passphrase (`高熵名讳`)**: Held by both sides to **pin the unique ciphertext source** (jointly driving context key derivation and 8-palace hopping routes).
+
+> **Recommended Ritual**: Place both computers **face-to-face in a physically secure, offline setting** and **manually type and exchange** each other's Identity Seal and shared High-Entropy Passphrase. **Do NOT transmit them via WeChat, SMS, email, cloud drives, or any network channel.** Once saved locally, simply take the devices apart—from then on, you can send the classical Chinese fortune ciphertexts safely over any public channel.
+
 ### Step 1 · Exchange Your 30-Hanzi Public Seal (`玄印`) Once
 - Open Dunyan on the **recipient's device** and click **本机印信** in the bottom-right status bar (or open **Settings** ⚙) to copy your 30-character pure-Hanzi X25519 Public Seal (e.g., `玄印·XXXX·XXXX·...`).
 - Your matching private key never leaves the device—it is sealed with your machine's hardware fingerprint in `.dunyan_identity.json` (`0600`).
@@ -68,25 +77,26 @@ Cryptographers, security researchers, and AI / AGI enthusiasts are warmly invite
 ### Step 2 · Encrypt & Send in **观己 (GuanJi)**
 1. **Pick 1 of 8 Palaces** (`亲友 / 学业 / 事业 / 财运 / 婚姻 / 运程 / 健康 / 性格`) — remember which one you picked; it serves as a hidden shared factor alongside the passphrase (output words hop uniformly at **12.5%** across all 8 palaces, so outsiders cannot infer your choice).
 2. **Generate a High-Entropy Passphrase (`姓名`)**: Click **随机符** (`133.5-bit` ASCII) or **随机字** (`142.5-bit` Hanzi). Weak secrets under `52 bit` are rejected automatically. Use the dedicated **复制** button (marked concealed/transient on macOS, auto-clears clipboard after 30s) and share the passphrase with your recipient out-of-band.
-3. **Enter Plaintext (`求测事由`)**: Type up to **100 printable English ASCII characters** (letters, digits, spaces, punctuation).
-4. **Click 「起卦批命」 & Send**: Dunyan encrypts locally, weaves the classical Chinese fortune essay, runs a mandatory pre-output lossless check, and displays the exact **Beijing Time (`YYYY-MM-DD HH:MM`)**. Copy and send the Chinese essay over any ordinary channel (WeChat, SMS, email, etc.).
+3. **Enter Plaintext (`求测事由`)**: Supports **Chinese, English, digits, and common punctuation** (up to **100 printable English ASCII characters**, or **~29 Chinese characters** with stdlib `zlib` conditional compression for even higher capacity on repetitive text; **strictly no Emoji**, 100% backward compatible with v2.0 ASCII ciphertexts).
+4. **Click 「起卦批命」 & Send**: Dunyan encrypts locally, weaves the classical Chinese fortune essay, runs a mandatory pre-output lossless check, and displays the exact **Beijing Time (`YYYY-MM-DD HH:MM`)**. Below the output box, you can **instantly switch between 3 classical formatting styles** (`典藏四段体` / `尺牍札记体` / `签文断语体`) or click **换一版措辞** without changing the encrypted anchor backbone or burn fingerprint. Copy and send the Chinese essay over any ordinary channel (WeChat, SMS, email, etc.).
 
 ### Step 3 · Offline Decrypt & Burn-After-Reading in **读人 (DuRen)**
 1. Open **读人 (DuRen)** on the **recipient's device** (runs 100% offline with zero LLM or network calls).
 2. **Paste the Chinese Fortune Essay** into the top box, then select the **same Palace** (`八宫通道`) and enter the shared **Passphrase (`命主名讳`)**.
 3. **Enter the Sender's Beijing Time (`YYYY-MM-DD HH:MM`)**: Time is quantized into traditional **2-hour Chinese Shichen windows** (e.g., `21:00–22:59` are both *Haishen* `亥时`; note `23:00` advances to the next day's *Zishi*). As long as the sender and receiver time fall in the same 2-hour Shichen, decryption succeeds—even days later!
-4. **Click 「解卦推演」**: The original English plaintext appears inside the **15-second dark obsidian burn-after-reading vault** (copy-disabled, auto-blurs on window unfocus, hardcoded `NSWindowSharingNone` anti-capture on macOS). Once read, the message fingerprint is permanently locked in local SQLite so it cannot be re-opened on that device.
+4. **Click 「解卦推演」**: The original plaintext appears inside the **15-second dark obsidian burn-after-reading vault** (protected by a default **shoulder-surfing blur mask**—click to reveal/hide—plus a one-time **`+30s` extend** button, copy-disabled, auto-blur on window unfocus, and hardcoded `NSWindowSharingNone` anti-capture on macOS). Once read, the message fingerprint is permanently locked in local SQLite so it cannot be re-opened on that device.
 
 ### Step 4 · Key Rotation & Operational Tips
-- **Forward Secrecy via Key Rotation**: Open **Settings → 轮换印信** (confirm twice) anytime to permanently destroy your old X25519 private key and generate a fresh 30-Hanzi seal. Any previously intercepted messages encrypted to the old seal become mathematically unrecoverable forever.
-- **Offline vs. Optional Local Ollama Mode**: Default mode uses zero network calls (`纯本地离线模式`). If you want smoother literary prose on the sender side without touching cloud servers, switch to **自定义大模型润色模式** and select the **Ollama (`127.0.0.1:11434`)** preset—only encrypted Hanzi anchor words ever reach the model, never plaintext or keys.
+- **Forward Secrecy via Key Rotation**: Open **Settings → 轮换印信** (confirm twice) anytime to generate a fresh 30-Hanzi seal—choose **instant destruction** of the old private key (strict forward secrecy) or a **24h / 7-day grace window** (auto-purged on expiry) for in-flight messages. Local LLM API keys stored in `.dunyan_config.json` are also hardware-sealed via ChaCha20-Poly1305 AEAD.
+- **Offline vs. Optional Local Model Mode**: Default mode uses zero network calls (`纯本地离线模式`). If you want smoother literary prose on the sender side without touching cloud servers, switch to **自定义大模型润色模式** and choose one of the built-in local presets: **Ollama (`11434`)**, **LM Studio (`1234`)**, **llama.cpp (`8080`)**, or **vLLM / MLX-LM (`8000`)**. Dunyan supports **one-click local model discovery**, auto-completes missing `/v1` paths for loopback URLs, strips `<think>...</think>` blocks from local reasoning models, and extends cold-start timeouts automatically. Only encrypted Hanzi anchor words ever reach the model—never plaintext or keys.
 
 ---
 
-## Core Security Architecture (v2.0.0)
+## Core Security & UX Architecture (v3.0.0)
 
-| Dimension | Dunyan v2.0.0 Implementation | Security Benefit |
+| Dimension | Dunyan v3.0.0 Implementation | Security Benefit |
 | :--- | :--- | :--- |
+| **v3.0.0 Core Upgrades** | Chinese/mixed plaintext (UTF-8 + `zlib`, no Emoji), 3 classical styles & rephrase, local LLM discovery & `<think>` stripping, read-only inspect, `±1 Shichen` adjust, rotation grace window, hardware-sealed local API key, anti-peek blur mask & `+30s` extend | Delivers a complete real-world workflow for Chinese users and local models while staying 100% zero-dependency and ultra-lightweight |
 | **Hybrid Asymmetric PFS** | Pure-Python **RFC 7748 `X25519`** + hardware-sealed private key (`.dunyan_identity.json`) + 30-Hanzi public identity seal (`玄印·...`) | Replaces static device hashes: every message generates a fresh ephemeral keypair `(esk_A, epk_A)` masked inside the text stream; supports instant key rotation to destroy old private keys for forward secrecy |
 | **Uniform 8-Palace Hopping** | 8 palaces × 512 unique 2-Hanzi words (4,096 total); **strictly uniform 12.5% probability per palace** | Eliminates main-palace frequency bias while keeping the selected palace ID deeply bound inside `S_entry`, `Scrypt`, and AEAD `AAD` |
 | **Modern Crypto Stack** | `Scrypt (N=2^16, r=8, p=1, 64 MB)` + `HKDF-SHA256` + `ChaCha20-Poly1305 AEAD` | Satisfies Kerckhoffs's principle: full open-source transparency does not weaken cryptographic hardness |
@@ -119,9 +129,9 @@ flowchart TD
 ## Quick Start
 
 ### Option 1: Install Desktop Release (Recommended)
-- **macOS**: Download `Dunyan-v2.0.0-macOS.dmg` from [GitHub Releases](https://github.com/Zq1641/dunyan/releases/tag/v2.0.0), open it, and drag **遁言.app** to **Applications** (built with native Swift/Cocoa/non-persistent `WKWebView` and hardcoded `NSWindowSharingNone`).
-- **Windows**: Download and extract `Dunyan-v2.0.0-Windows.zip`, then run `一键安装遁言.bat` (or launch directly in portable mode).
-- **Linux**: Download and extract `Dunyan-v2.0.0-Linux.tar.gz`, then run `./install.sh`.
+- **macOS**: Download `Dunyan-v3.0.0-macOS.dmg` from [GitHub Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0), open it, and drag **遁言.app** to **Applications** (built with native Swift/Cocoa/non-persistent `WKWebView` and hardcoded `NSWindowSharingNone`).
+- **Windows**: Download and extract `Dunyan-v3.0.0-Windows.zip`, then run `一键安装遁言.bat` (or launch directly in portable mode).
+- **Linux**: Download and extract `Dunyan-v3.0.0-Linux.tar.gz`, then run `./install.sh`.
 
 ### Option 2: Run Offline from Source (Python 3.10+, 0 Dependencies)
 ```bash

@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import secrets
 import struct
+import zlib
 from typing import Tuple
 
 
@@ -415,3 +416,126 @@ def unpack_ascii_message(packed: bytes) -> str:
     if len(chars) != msg_len:
         raise ValueError("明文还原长度不匹配")
     return "".join(chars)
+
+
+# ============================================================
+# 8. V3.0 中文与中英混排打包（UTF-8 + zlib 条件压缩，禁 Emoji，100% 兼容 v2.0）
+# ============================================================
+
+_FMT_UTF8_RAW = 0x81
+_FMT_UTF8_ZLIB = 0x82
+_SHORT_UTF8_MAX_PAYLOAD = 41  # 43 - 2 字节头
+_LONG_UTF8_MAX_PAYLOAD = 87   # 89 - 2 字节头
+_EXTRA_CJK_PUNCT = frozenset((0x00B7, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026))
+
+
+def is_allowed_plaintext_char(ch: str) -> bool:
+    """字符白名单：允许英文可见 ASCII、规范中文、常见中英文标点；严格拦截 Emoji 与控制字符。"""
+    cp = ord(ch)
+    if 0x20 <= cp <= 0x7E:
+        return True
+    if 0x4E00 <= cp <= 0x9FFF:
+        return True
+    if 0x3400 <= cp <= 0x4DBF:
+        return True
+    if 0x3000 <= cp <= 0x303F:
+        return True
+    if 0xFF01 <= cp <= 0xFF5E:
+        return True
+    if cp in _EXTRA_CJK_PUNCT:
+        return True
+    return False
+
+
+def pack_message(text: str) -> bytes:
+    """
+    V3.0 统一明文打包：
+    - 纯英文可见 ASCII：直接委托 pack_ascii_message（100% 兼容 v2.0，≤100 字符）
+    - 含中文/中文标点：UTF-8 + 标准库 raw DEFLATE 条件压缩，严格禁 Emoji，保持 0~16B 随机模糊抖动
+    """
+    if not isinstance(text, str):
+        raise ValueError("明文必须为字符串")
+    if len(text) == 0:
+        raise ValueError("明文不能为空")
+
+    if all(0x20 <= ord(ch) <= 0x7E for ch in text):
+        return pack_ascii_message(text)
+
+    for ch in text:
+        if not is_allowed_plaintext_char(ch):
+            raise ValueError(f"仅允许中文、英文、数字与常见标点，严禁输入 Emoji 或不可见控制字符: {ch!r}")
+
+    raw = text.encode("utf-8")
+    comp_obj = zlib.compressobj(level=9, method=zlib.DEFLATED, wbits=-15)
+    compressed = comp_obj.compress(raw) + comp_obj.flush()
+
+    if len(compressed) < len(raw):
+        fmt, payload = _FMT_UTF8_ZLIB, compressed
+    else:
+        fmt, payload = _FMT_UTF8_RAW, raw
+
+    if len(payload) > _LONG_UTF8_MAX_PAYLOAD:
+        raise ValueError(
+            f"明文超出容量上限（当前编码 {len(payload)} 字节，上限 {_LONG_UTF8_MAX_PAYLOAD} 字节；"
+            "纯中文约 ≤29 字，纯英文 ≤100 字符）"
+        )
+
+    bucket_base = 43 if len(payload) <= _SHORT_UTF8_MAX_PAYLOAD else 89
+    pad_len = bucket_base - 2 - len(payload)
+    packed = bytearray([fmt, len(payload)])
+    packed.extend(payload)
+    if pad_len > 0:
+        packed.extend(secrets.token_bytes(pad_len))
+
+    jitter_len = secrets.randbelow(MAX_FUZZY_PAD_BYTES + 1)
+    if jitter_len > 0:
+        packed.extend(secrets.token_bytes(jitter_len))
+
+    return bytes(packed)
+
+
+def unpack_message(packed: bytes) -> str:
+    """V3.0 统一明文解包（自动识别 v2.0 纯 ASCII 与 v3.0 UTF-8 / zlib 格式）。"""
+    n = len(packed)
+    if not ((43 <= n <= 43 + MAX_FUZZY_PAD_BYTES) or (89 <= n <= 89 + MAX_FUZZY_PAD_BYTES)):
+        raise ValueError(f"非法打包长度: {n}")
+
+    head = packed[0]
+    if 1 <= head <= MAX_ASCII_CHARS:
+        return unpack_ascii_message(packed)
+
+    if head in (_FMT_UTF8_RAW, _FMT_UTF8_ZLIB):
+        payload_len = packed[1]
+        if payload_len == 0:
+            raise ValueError("非法 UTF-8 载荷长度: 0")
+        if payload_len <= _SHORT_UTF8_MAX_PAYLOAD:
+            if not (43 <= n <= 43 + MAX_FUZZY_PAD_BYTES):
+                raise ValueError("明文长度头与短档打包区间不符")
+        elif payload_len <= _LONG_UTF8_MAX_PAYLOAD:
+            if not (89 <= n <= 89 + MAX_FUZZY_PAD_BYTES):
+                raise ValueError("明文长度头与长档打包区间不符")
+        else:
+            raise ValueError(f"非法 UTF-8 载荷长度: {payload_len}")
+
+        payload = packed[2 : 2 + payload_len]
+        if head == _FMT_UTF8_ZLIB:
+            try:
+                raw = zlib.decompress(payload, -15)
+            except zlib.error as exc:
+                raise ValueError("明文解压失败，数据可能已损坏") from exc
+        else:
+            raw = payload
+
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("还原数据包含非法 UTF-8 字节") from exc
+
+        if not text:
+            raise ValueError("还原明文为空")
+        for ch in text:
+            if not is_allowed_plaintext_char(ch):
+                raise ValueError("还原数据包含非法字符")
+        return text
+
+    raise ValueError(f"非法明文格式头: {head}")

@@ -70,10 +70,23 @@ def _validate_http_url(url: str) -> str:
     return url.strip()
 
 
+def _is_local_url(url: str) -> bool:
+    """判断目标 URL 是否指向本机回环地址（用于本地 Ollama / LM Studio / llama.cpp 等）。"""
+    try:
+        parsed = urllib.parse.urlparse(url.strip())
+        host = (parsed.hostname or "").strip().lower()
+        return host in ("127.0.0.1", "localhost", "::1", "0.0.0.0")
+    except Exception:
+        return False
+
+
 def _resolve_openai_url(base_url: str) -> str:
     base = base_url.strip().rstrip("/")
-    if base.endswith("/chat/completions"):
+    if base.endswith("/chat/completions") or base.endswith("/api/chat"):
         return base
+    parsed = urllib.parse.urlparse(base)
+    if _is_local_url(base) and (parsed.path or "").strip("/") == "":
+        return base + "/v1/chat/completions"
     return base + "/chat/completions"
 
 
@@ -148,6 +161,7 @@ def _http_call(config: LLMConfig, messages: List[dict], temperature: float = 0.3
             headers["Authorization"] = f"Bearer {config.api_key.strip()}"
 
     safe_url = _validate_http_url(url)
+    effective_timeout = max(config.timeout_sec, 150) if _is_local_url(safe_url) else config.timeout_sec
     req = urllib.request.Request(
         safe_url,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -156,7 +170,7 @@ def _http_call(config: LLMConfig, messages: List[dict], temperature: float = 0.3
     )
     ctx = _build_ssl_context()
     try:
-        with urllib.request.urlopen(req, timeout=config.timeout_sec, context=ctx) as resp:
+        with urllib.request.urlopen(req, timeout=effective_timeout, context=ctx) as resp:
             raw = resp.read().decode("utf-8")
             data = json.loads(raw)
             if proto == "anthropic":
@@ -165,7 +179,7 @@ def _http_call(config: LLMConfig, messages: List[dict], temperature: float = 0.3
             if proto == "gemini":
                 parts = data["candidates"][0]["content"]["parts"]
                 return "".join(p.get("text", "") for p in parts).strip()
-            return (data["choices"][0]["message"]["content"] or "").strip()
+            return (data["choices"][0]["message"].get("content") or "").strip()
     except urllib.error.HTTPError as e:
         err_body = ""
         try:
@@ -204,8 +218,82 @@ def test_llm_connection(config: LLMConfig) -> Tuple[bool, str]:
         return False, str(exc)
 
 
+def discover_llm_models(config: LLMConfig) -> Tuple[bool, List[str], str]:
+    """自动探测并拉取可用模型列表（兼容 OpenAI /v1/models 与本地 Ollama /api/tags）。"""
+    base = config.base_url.strip().rstrip("/")
+    if not base:
+        return False, [], "请先填写 API Base URL"
+    try:
+        _validate_http_url(base)
+    except ValueError as exc:
+        return False, [], str(exc)
+
+    proto = (config.protocol or "openai").strip().lower()
+    if proto in ("anthropic", "gemini"):
+        return False, [], "当前协议暂不支持自动拉取列表，请直接填写模型 ID"
+
+    parsed = urllib.parse.urlparse(base)
+    candidates: List[str] = []
+    if base.endswith("/chat/completions"):
+        candidates.append(base[: -len("/chat/completions")] + "/models")
+    elif _is_local_url(base) and (parsed.path or "").strip("/") == "":
+        candidates.append(base + "/v1/models")
+    else:
+        candidates.append(base + "/models")
+
+    if _is_local_url(base) and parsed.scheme and parsed.netloc:
+        ollama_tags = f"{parsed.scheme}://{parsed.netloc}/api/tags"
+        if ollama_tags not in candidates:
+            candidates.append(ollama_tags)
+
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "DunyanApp/1.0",
+    }
+    if config.api_key.strip():
+        headers["Authorization"] = f"Bearer {config.api_key.strip()}"
+
+    ctx = _build_ssl_context()
+    last_error = "未能获取到可用模型列表"
+    for candidate_url in candidates:
+        try:
+            safe_url = _validate_http_url(candidate_url)
+            req = urllib.request.Request(safe_url, headers=headers, method="GET")
+            with urllib.request.urlopen(req, timeout=10, context=ctx) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            found: List[str] = []
+            if isinstance(data, dict):
+                if isinstance(data.get("data"), list):
+                    for item in data["data"]:
+                        if isinstance(item, dict) and item.get("id"):
+                            found.append(str(item["id"]).strip())
+                if isinstance(data.get("models"), list):
+                    for item in data["models"]:
+                        if isinstance(item, dict):
+                            name = item.get("name") or item.get("model")
+                            if name:
+                                found.append(str(name).strip())
+            deduped = list(dict.fromkeys(m for m in found if m))
+            if deduped:
+                return True, deduped, f"已发现 {len(deduped)} 个可用模型"
+            last_error = "接口已连通，但未返回任何模型"
+        except urllib.error.HTTPError as e:
+            last_error = f"HTTP {e.code}（{candidate_url}）"
+        except urllib.error.URLError as e:
+            last_error = f"连接失败：{e.reason}"
+        except Exception as exc:
+            last_error = str(exc)
+
+    return False, [], last_error
+
+
 def _strip_markers(text: str) -> str:
-    return text.replace("《", "").replace("》", "").strip()
+    # 剥离本地思考模型（DeepSeek-R1 / Qwen3 / QwQ 等）的 <think>...</think> 推理段
+    cleaned = re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.IGNORECASE)
+    if re.search(r"<think>", cleaned, flags=re.IGNORECASE):
+        parts = re.split(r"<think>", cleaned, maxsplit=1, flags=re.IGNORECASE)
+        cleaned = parts[0] if parts[0].strip() else parts[1]
+    return cleaned.replace("《", "").replace("》", "").strip()
 
 
 def _find_extra_collisions(extracted: List[str], expected: List[str]) -> Tuple[bool, List[str]]:

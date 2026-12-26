@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -21,7 +22,7 @@ import time
 import uuid
 from functools import lru_cache
 from pathlib import Path
-from typing import Tuple
+from typing import Optional, Tuple
 
 from .cipher_primitives import (
     chacha20_poly1305_decrypt,
@@ -109,6 +110,34 @@ def get_hardware_salt() -> bytes:
 def _get_identity_seal_key() -> bytes:
     raw = _read_raw_hardware_id().encode("utf-8")
     return hashlib.sha256(b"DUNYAN_IDENTITY_SEAL_V2|" + raw).digest()
+
+
+def seal_local_secret(plaintext: str, aad: bytes = b"DUNYAN_CFG_SECRET_V3") -> str:
+    """复用本机硬件特征派生密钥与 ChaCha20-Poly1305 AEAD 加密封存本地敏感配置字段。"""
+    if not plaintext:
+        return ""
+    seal_key = _get_identity_seal_key()
+    nonce = os.urandom(12)
+    ct, tag = chacha20_poly1305_encrypt(seal_key, nonce, plaintext.encode("utf-8"), aad=aad)
+    return "ENC_V1:" + base64.b64encode(nonce + tag + ct).decode("ascii")
+
+
+def unseal_local_secret(blob: str, aad: bytes = b"DUNYAN_CFG_SECRET_V3") -> str:
+    """解封本机硬件加密的敏感配置字段；若为旧版明文则原样透传兼容。"""
+    if not blob:
+        return ""
+    if not blob.startswith("ENC_V1:"):
+        return blob
+    try:
+        raw = base64.b64decode(blob[len("ENC_V1:") :].encode("ascii"))
+        if len(raw) < 28:
+            return ""
+        nonce, tag, ct = raw[:12], raw[12:28], raw[28:]
+        seal_key = _get_identity_seal_key()
+        pt = chacha20_poly1305_decrypt(seal_key, nonce, ct, tag, aad=aad)
+        return pt.decode("utf-8")
+    except Exception:
+        return ""
 
 
 def _pk_checksum(public_key: bytes) -> bytes:
@@ -201,14 +230,71 @@ class LocalIdentityStore:
 
         return sk, pk, encode_public_key_hanzi(pk)
 
-    def rotate(self) -> Tuple[bytes, bytes, str]:
-        """销毁旧私钥并生成全新 X25519 身份密钥对，使用本机硬件密钥封存落盘。"""
+    def load_grace_keypair(self) -> Optional[Tuple[bytes, bytes, int]]:
+        """读取宽限期内的旧 X25519 密钥对；若已过期则自动从磁盘清除并返回 None。"""
+        if not self.identity_path.exists():
+            return None
+        try:
+            data = json.loads(self.identity_path.read_text(encoding="utf-8"))
+        except Exception:
+            return None
+        grace = data.get("grace")
+        if not isinstance(grace, dict):
+            return None
+
+        expires_at = int(grace.get("expires_at", 0))
+        if int(time.time()) >= expires_at:
+            data.pop("grace", None)
+            try:
+                tmp_path = self.identity_path.with_suffix(".tmp")
+                tmp_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                os.chmod(tmp_path, 0o600)
+                os.replace(tmp_path, self.identity_path)
+                os.chmod(self.identity_path, 0o600)
+            except OSError:
+                pass
+            return None
+
+        try:
+            g_pk = bytes.fromhex(grace["public_key_hex"])
+            g_nonce = bytes.fromhex(grace["nonce_hex"])
+            g_ct = bytes.fromhex(grace["sealed_private_key_hex"])
+            g_tag = bytes.fromhex(grace["tag_hex"])
+            seal_key = _get_identity_seal_key()
+            g_sk = chacha20_poly1305_decrypt(seal_key, g_nonce, g_ct, g_tag, aad=b"DUNYAN_SK_V2|" + g_pk)
+            if not hmac.compare_digest(x25519_public_key(g_sk), g_pk):
+                return None
+            return g_sk, g_pk, expires_at
+        except Exception:
+            return None
+
+    def rotate(self, grace_hours: int = 0) -> Tuple[bytes, bytes, str]:
+        """
+        生成全新 X25519 身份密钥对并使用本机硬件密钥封存落盘。
+        - grace_hours == 0（默认）：立即永久销毁旧私钥（严格前向保密）
+        - grace_hours > 0：将旧私钥暂存入过渡槽，到期后自动清除
+        """
+        prev_grace: Optional[dict] = None
+        if grace_hours > 0 and self.identity_path.exists():
+            try:
+                old_data = json.loads(self.identity_path.read_text(encoding="utf-8"))
+                if int(old_data.get("version", 0)) == 2 and old_data.get("sealed_private_key_hex"):
+                    prev_grace = {
+                        "public_key_hex": old_data["public_key_hex"],
+                        "nonce_hex": old_data["nonce_hex"],
+                        "sealed_private_key_hex": old_data["sealed_private_key_hex"],
+                        "tag_hex": old_data["tag_hex"],
+                        "expires_at": int(time.time()) + int(grace_hours) * 3600,
+                    }
+            except Exception:
+                prev_grace = None
+
         sk, pk = x25519_generate_keypair()
         seal_key = _get_identity_seal_key()
         nonce = os.urandom(12)
         ct, tag = chacha20_poly1305_encrypt(seal_key, nonce, sk, aad=b"DUNYAN_SK_V2|" + pk)
 
-        payload = {
+        payload: dict = {
             "version": 2,
             "created_at": int(time.time()),
             "public_key_hex": pk.hex(),
@@ -216,6 +302,9 @@ class LocalIdentityStore:
             "sealed_private_key_hex": ct.hex(),
             "tag_hex": tag.hex(),
         }
+        if prev_grace is not None:
+            payload["grace"] = prev_grace
+
         self.identity_path.parent.mkdir(parents=True, exist_ok=True)
         tmp_path = self.identity_path.with_suffix(".tmp")
         tmp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")

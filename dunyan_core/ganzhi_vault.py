@@ -25,8 +25,8 @@ from .cipher_primitives import (
     chacha20_poly1305_encrypt,
     derive_master_key_scrypt,
     hkdf_sha256,
-    pack_ascii_message,
-    unpack_ascii_message,
+    pack_message,
+    unpack_message,
     x25519_dh,
     x25519_generate_keypair,
 )
@@ -273,7 +273,7 @@ class GanzhiBaguaVault:
         观己 v2.0 核心加密：
         100 英文字符 -> 7-bit + 随机模糊填充 -> X25519 临时协商 + ChaCha20-Poly1305 -> 八宫均匀跳频锚点词
         """
-        packed = pack_ascii_message(english_plaintext)
+        packed = pack_message(english_plaintext)
         ctx = derive_context_keys(bazi, entry_id, name_secret, target_public_key, scrypt_n)
 
         hdr_salt = secrets.token_bytes(8)
@@ -434,4 +434,4 @@ class GanzhiBaguaVault:
         ).digest()
 
         packed = chacha20_poly1305_decrypt(k_enc, nonce, ciphertext, tag, aad)
-        return unpack_ascii_message(packed)
+        return unpack_message(packed)

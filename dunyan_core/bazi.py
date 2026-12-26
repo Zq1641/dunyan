@@ -212,6 +212,17 @@ def calc_bazi(beijing_dt: datetime) -> Bazi:
     )
 
 
+def shichen_remaining_minutes(beijing_dt: datetime) -> int:
+    """计算当前北京时间距离下一个时辰切换（奇数整点）还剩多少分钟。"""
+    if beijing_dt.tzinfo is None:
+        dt = beijing_dt.replace(tzinfo=BEIJING_TZ)
+    else:
+        dt = beijing_dt.astimezone(BEIJING_TZ)
+    hours_until_odd = 1 if dt.hour % 2 == 0 else 2
+    next_boundary = dt.replace(minute=0, second=0, microsecond=0) + timedelta(hours=hours_until_odd)
+    return max(1, int((next_boundary - dt).total_seconds() // 60))
+
+
 def parse_beijing_time_str(time_str: str) -> datetime:
     """解析 'YYYY-MM-DD HH' 或 'YYYY-MM-DD HH:MM' 格式的北京时间字符串。"""
     s = time_str.strip()

@@ -73,10 +73,21 @@ _TAIL_TEMPLATES = (
 )
 
 
-def default_offline_weaver(anchors: List[str], entry_name: str, bazi_text: str) -> str:
-    """纯本地离线古风批命编织器（零大模型依赖）。"""
+OFFLINE_STYLES = ("classic", "epistle", "oracle")
+_EPISTLE_OPENERS = ("近来观象，", "细推时序，", "复察其局，", "总而言之，")
+_ORACLE_HEADERS = ("其一：", "其二：", "其三：", "其四：")
+
+
+def format_anchors_with_style(anchors: List[str], style: str = "classic") -> str:
+    """
+    按指定古风排版样式编织锚点词（不动锚点词主干与顺序，零外部依赖）：
+    - classic（典藏四段体）：标准【总论】【运势】【详批】【寄语】四段
+    - epistle（尺牍札记体）：无方括号标题，短句换行如古人书信札记
+    - oracle（签文断语体）：其一/其二/其三/其四分条眉批，逐句缩进排布
+    """
     import secrets
 
+    chosen = style if style in OFFLINE_STYLES else "classic"
     headers = _HEADER_SETS[secrets.randbelow(len(_HEADER_SETS))]
     n = len(anchors)
     chunk_size = (n + 3) // 4
@@ -101,9 +112,23 @@ def default_offline_weaver(anchors: List[str], entry_name: str, bazi_text: str) 
                 sentences.append(f"更得{group[0]}以助。")
             i += 4
         tail = _TAIL_TEMPLATES[(sec_idx + secrets.randbelow(len(_TAIL_TEMPLATES))) % len(_TAIL_TEMPLATES)]
-        paragraphs.append(headers[sec_idx] + "".join(sentences) + tail)
 
-    return "\n".join(paragraphs)
+        if chosen == "epistle":
+            paragraphs.append(_EPISTLE_OPENERS[sec_idx] + "\n" + "\n".join(sentences) + "\n" + tail)
+        elif chosen == "oracle":
+            indented = ["  " + s for s in sentences] + ["  " + tail]
+            paragraphs.append(_ORACLE_HEADERS[sec_idx] + "\n" + "\n".join(indented))
+        else:
+            paragraphs.append(headers[sec_idx] + "".join(sentences) + tail)
+
+    return "\n\n".join(paragraphs) if chosen in ("epistle", "oracle") else "\n".join(paragraphs)
+
+
+def default_offline_weaver(
+    anchors: List[str], entry_name: str, bazi_text: str, style: str = "classic"
+) -> str:
+    """纯本地离线古风批命编织器（零大模型依赖）。"""
+    return format_anchors_with_style(anchors, style=style)
 
 
 def _default_data_dir() -> Path:
@@ -149,13 +174,23 @@ class DunyanEngine:
             burn_db_path = data_dir / ".dunyan_burned.sqlite3"
         self.burn_store = LocalBurnStore(burn_db_path, get_hardware_salt())
 
-    def rotate_local_identity(self) -> str:
-        """销毁旧私钥并生成全新 X25519 本机印信，返回新的 30 字纯汉字印信。"""
-        sk, pk, code = self.identity_store.rotate()
+    def rotate_local_identity(self, grace_hours: int = 0) -> str:
+        """生成全新 X25519 本机印信；默认 grace_hours=0 立即永久销毁旧私钥。"""
+        sk, pk, code = self.identity_store.rotate(grace_hours=grace_hours)
         self._private_key = sk
         self.local_public_key = pk
         self.local_device_code = code
         return code
+
+    def reformat_fortune_text(self, fortune_text: str, style: str = "classic") -> str:
+        """保持密文锚点词序列 100% 不变的前提下，零开销切换排版样式或重抽措辞。"""
+        anchors = self.vault.extract_anchors_from_text(fortune_text)
+        if not (89 <= len(anchors) <= 150):
+            raise ValueError(f"无法重排：仅提取到 {len(anchors)} 个有效锚点词（期望 89~144 词）")
+        formatted = format_anchors_with_style(anchors, style=style)
+        if self.vault.extract_anchors_from_text(formatted) != anchors:
+            raise RuntimeError("重排自检失败：模板边界意外撞词，已中止输出")
+        return formatted
 
     @staticmethod
     def resolve_entry_id(entry: int | str) -> int:
@@ -318,15 +353,32 @@ class DunyanEngine:
         if enforce_burn and self.burn_store.is_burned(anchors):
             raise BurnedMessageError("此卦天机已泄，同一密文不可复测")
 
-        recovered = self.vault.decrypt_from_anchors(
-            anchors=anchors,
-            bazi=bazi,
-            entry_id=entry_id,
-            name_secret=name_secret,
-            receiver_private_key=self._private_key,
-            receiver_public_key=self.local_public_key,
-            scrypt_n=self.scrypt_n,
-        )
+        try:
+            recovered = self.vault.decrypt_from_anchors(
+                anchors=anchors,
+                bazi=bazi,
+                entry_id=entry_id,
+                name_secret=name_secret,
+                receiver_private_key=self._private_key,
+                receiver_public_key=self.local_public_key,
+                scrypt_n=self.scrypt_n,
+            )
+        except ValueError as primary_err:
+            grace = self.identity_store.load_grace_keypair()
+            if grace is None:
+                raise
+            try:
+                recovered = self.vault.decrypt_from_anchors(
+                    anchors=anchors,
+                    bazi=bazi,
+                    entry_id=entry_id,
+                    name_secret=name_secret,
+                    receiver_private_key=grace[0],
+                    receiver_public_key=grace[1],
+                    scrypt_n=self.scrypt_n,
+                )
+            except Exception:
+                raise primary_err
 
         fp = (
             self.burn_store.claim_once(anchors)

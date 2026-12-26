@@ -19,12 +19,14 @@ from pathlib import Path
 from typing import Any, Dict
 from urllib.parse import parse_qs, urlparse
 
-from dunyan_core.bazi import calc_bazi, get_current_beijing_time
+from dunyan_core.bazi import calc_bazi, get_current_beijing_time, shichen_remaining_minutes
 from dunyan_core.burn_store import BurnedMessageError
+from dunyan_core.device import seal_local_secret, unseal_local_secret
 from dunyan_core.engine import DunyanEngine, _default_data_dir
 from dunyan_core.lexicon_builder import PALACE_NAMES
 from dunyan_core.llm_weaver import (
     LLMConfig,
+    discover_llm_models,
     make_smart_llm_weaver,
     test_llm_connection,
 )
@@ -76,6 +78,9 @@ class AppState:
             if "mode" not in llm_in and "enabled" in llm_in:
                 llm_in["mode"] = "llm" if llm_in.get("enabled") else "offline"
             default_cfg["llm"].update(llm_in)
+            default_cfg["llm"]["api_key"] = unseal_local_secret(
+                str(default_cfg["llm"].get("api_key", ""))
+            )
             default_cfg["contacts"] = loaded.get("contacts", [])
             return default_cfg
         except Exception:
@@ -105,8 +110,14 @@ class AppState:
                 if label and code:
                     cleaned.append({"label": label, "device_code": code})
             self.config["contacts"] = cleaned
+        disk_cfg = {
+            "llm": dict(self.config["llm"]),
+            "contacts": self.config["contacts"],
+        }
+        if disk_cfg["llm"].get("api_key"):
+            disk_cfg["llm"]["api_key"] = seal_local_secret(disk_cfg["llm"]["api_key"])
         CONFIG_PATH.write_text(
-            json.dumps(self.config, ensure_ascii=False, indent=2), encoding="utf-8"
+            json.dumps(disk_cfg, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         try:
             os.chmod(CONFIG_PATH, 0o600)
@@ -262,6 +273,7 @@ def make_handler(state: AppState):
                             "ok": True,
                             "beijing_time": now_bj.strftime("%Y-%m-%d %H:%M:%S"),
                             "beijing_time_short": now_bj.strftime("%Y-%m-%d %H:%M"),
+                            "shichen_minutes_left": shichen_remaining_minutes(now_bj),
                             "bazi_text": bazi.text,
                             "pillars": {
                                 "year": bazi.year.text,
@@ -362,12 +374,42 @@ def make_handler(state: AppState):
                 self._send_json(HTTPStatus.OK, {"ok": ok, "message": msg})
                 return
 
+            if path == "/api/settings/discover-models":
+                cfg = state.get_llm_config(override=body.get("llm"))
+                ok, models, msg = discover_llm_models(cfg)
+                self._send_json(HTTPStatus.OK, {"ok": ok, "models": models, "message": msg})
+                return
+
             if path == "/api/identity/rotate":
                 try:
-                    new_code = state.engine.rotate_local_identity()
-                    self._send_json(HTTPStatus.OK, {"ok": True, "local_device_code": new_code})
+                    raw_grace = int(body.get("grace_hours", 0))
+                    grace_hours = raw_grace if raw_grace in (0, 24, 168) else 0
+                    new_code = state.engine.rotate_local_identity(grace_hours=grace_hours)
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "ok": True,
+                            "local_device_code": new_code,
+                            "grace_hours": grace_hours,
+                        },
+                    )
                 except Exception as exc:
                     self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/guanji/reformat":
+                try:
+                    fortune_text = str(body.get("fortune_text", ""))
+                    style = str(body.get("style", "classic")).strip().lower()
+                    if style not in ("classic", "epistle", "oracle"):
+                        style = "classic"
+                    formatted = state.engine.reformat_fortune_text(fortune_text, style=style)
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {"ok": True, "fortune_text": formatted, "style": style},
+                    )
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
                 return
 
             if path == "/api/passphrase/check":
@@ -443,6 +485,33 @@ def make_handler(state: AppState):
                     )
                 except Exception as exc:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                return
+
+            if path == "/api/duren/inspect":
+                fortune_text = str(body.get("fortune_text", ""))
+                anchors = state.engine.vault.extract_anchors_from_text(fortune_text)
+                cnt = len(anchors)
+                if not fortune_text.strip():
+                    status, msg = "empty", ""
+                elif 89 <= cnt <= 150:
+                    bucket = "短档" if cnt <= 104 else "长档"
+                    status, msg = "ok", f"已识别 {cnt} 个有效锚点（{bucket}完整）"
+                elif cnt == 0:
+                    status, msg = "none", "未识别到有效卦象锚点词"
+                elif cnt < 89:
+                    status, msg = "too_short", f"仅识别到 {cnt} 词（正常 89~144 词），密文可能被截断"
+                else:
+                    status, msg = "too_long", f"识别到 {cnt} 词（超出 144 词上限），可能粘入了多余文本"
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "ok": True,
+                        "char_count": len(fortune_text),
+                        "anchor_count": cnt,
+                        "status": status,
+                        "message": msg,
+                    },
+                )
                 return
 
             if path == "/api/duren/decrypt":

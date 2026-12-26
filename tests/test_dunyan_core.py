@@ -306,6 +306,210 @@ def test_end_to_end_v2_uniform_and_pfs() -> None:
         print(f"       八宫累计均匀分布 (N={total_hops}): {agg_dist}")
 
 
+def test_local_llm_helpers_and_discovery() -> None:
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from dunyan_core.llm_weaver import (
+        LLMConfig,
+        _resolve_openai_url,
+        _strip_markers,
+        discover_llm_models,
+    )
+
+    # 1. <think>...</think> 思考段剥离测试
+    raw_think = "<think>我先检查这些二字词：勋峻、朋契...</think>此造观之，《勋峻》之象已显，复得《朋契》相辅。"
+    assert _strip_markers(raw_think) == "此造观之，勋峻之象已显，复得朋契相辅。"
+    unclosed = "此造观之，《勋峻》已显。<think>未闭合尾注"
+    assert _strip_markers(unclosed) == "此造观之，勋峻已显。"
+
+    # 2. 本机 URL 智能补全 /v1 测试
+    assert _resolve_openai_url("http://127.0.0.1:11434") == "http://127.0.0.1:11434/v1/chat/completions"
+    assert _resolve_openai_url("http://127.0.0.1:1234/") == "http://127.0.0.1:1234/v1/chat/completions"
+    assert _resolve_openai_url("http://127.0.0.1:11434/v1") == "http://127.0.0.1:11434/v1/chat/completions"
+    assert _resolve_openai_url("http://127.0.0.1:11434/api/chat") == "http://127.0.0.1:11434/api/chat"
+    assert _resolve_openai_url("https://api.deepseek.com") == "https://api.deepseek.com/chat/completions"
+
+    # 3. 本地 Mock 服务测试 OpenAI /v1/models 与 Ollama /api/tags 探测
+    class _MockHandler(BaseHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def do_GET(self):
+            if self.path == "/v1/models":
+                body = json.dumps({"data": [{"id": "qwen2.5:7b"}, {"id": "deepseek-r1:8b"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif self.path == "/api/tags":
+                body = json.dumps({"models": [{"name": "llama3.1:8b"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self.send_error(404)
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _MockHandler)
+    port = srv.server_address[1]
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    try:
+        ok, models, msg = discover_llm_models(
+            LLMConfig(mode="llm", protocol="openai", base_url=f"http://127.0.0.1:{port}")
+        )
+        assert ok is True and models == ["qwen2.5:7b", "deepseek-r1:8b"], (ok, models, msg)
+
+        ok2, models2, _ = discover_llm_models(
+            LLMConfig(mode="llm", protocol="openai", base_url=f"http://127.0.0.1:{port}/nonexistent")
+        )
+        assert ok2 is True and models2 == ["llama3.1:8b"], (ok2, models2)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    print("[PASS] 7. 本地模型 <think> 剥离、URL 自动补 /v1 与模型探测全部通过！")
+
+
+def test_chinese_and_mixed_packing_and_shichen() -> None:
+    from datetime import datetime
+    from dunyan_core.bazi import BEIJING_TZ, shichen_remaining_minutes
+    from dunyan_core.cipher_primitives import pack_message, unpack_message
+
+    # 1. 纯中文、中英混排、可压缩重复中文、纯 ASCII 向后兼容
+    for sample in (
+        "今晚八点老地方见。",
+        "Meet at 20:00，带好U盘和钥匙！",
+        "一二三四五六七八九十一二三四五六七八九十",
+        "遁言遁言遁言遁言遁言遁言遁言遁言遁言遁言遁言遁言遁言遁言遁言遁言",
+        "Backward-compatible ASCII v2.0 message #2026!",
+    ):
+        packed = pack_message(sample)
+        assert unpack_message(packed) == sample, f"往返失败: {sample!r}"
+
+    # 2. 严格拦截 Emoji、不可见控制字符与超容量不可压缩中文
+    incompressible_long = "".join(chr(0x4E00 + i * 7) for i in range(40))
+    for bad in ("你好😀", "Test🔥", "中文\u200d测试", "换行\n不允许", incompressible_long):
+        try:
+            pack_message(bad)
+            raise AssertionError(f"非法明文应被拒绝: {bad!r}")
+        except ValueError:
+            pass
+
+    # 3. 端到端中文密文加解密往返
+    with tempfile.TemporaryDirectory() as td:
+        tdp = Path(td)
+        eng = DunyanEngine(
+            burn_db_path=tdp / "zh_burn.sqlite3",
+            identity_path=tdp / "zh_id.json",
+            scrypt_n=2**12,
+        )
+        secret, _ = generate_high_entropy_chinese_name()
+        msg = "明早九点城南茶馆见面，暗号不变。"
+        enc = eng.guan_ji_encrypt(msg, "亲友", secret, eng.local_device_code, "2026-12-25 22:05")
+        dec = eng.du_ren_decrypt(enc.fortune_text, "亲友", secret, "2026-12-25 22:30", enforce_burn=True)
+        assert dec.english_plaintext == msg
+
+    # 4. 时辰剩余分钟数边界校验
+    assert shichen_remaining_minutes(datetime(2026, 12, 25, 12, 55, tzinfo=BEIJING_TZ)) == 5
+    assert shichen_remaining_minutes(datetime(2026, 12, 25, 13, 5, tzinfo=BEIJING_TZ)) == 115
+    assert shichen_remaining_minutes(datetime(2026, 12, 25, 22, 59, tzinfo=BEIJING_TZ)) == 1
+    print("[PASS] 8. 中文/中英混排 UTF-8+zlib（禁 Emoji）与时辰边界校验通过！")
+
+
+def test_p1_styles_zero_collision_grace_and_secret_seal() -> None:
+    import json
+    import time
+
+    from dunyan_core.device import seal_local_secret, unseal_local_secret
+    from dunyan_core.ganzhi_vault import GanzhiBaguaVault
+    from dunyan_core.engine import (
+        OFFLINE_STYLES,
+        _EPISTLE_OPENERS,
+        _HEADER_SETS,
+        _ORACLE_HEADERS,
+        _SENTENCE_TEMPLATES,
+        _TAIL_TEMPLATES,
+        format_anchors_with_style,
+    )
+
+    # 1. CI 0 冲突门禁：所有模板静态汉字片段与 4096 词海内部/边界零冲突
+    vault = GanzhiBaguaVault()
+    all_words = set(vault.word_to_palace.keys())
+    all_frags = (
+        [h for hs in _HEADER_SETS for h in hs]
+        + list(_EPISTLE_OPENERS)
+        + list(_ORACLE_HEADERS)
+        + list(_TAIL_TEMPLATES)
+        + [p for tpl in _SENTENCE_TEMPLATES for p in tpl.replace("{a}", "|").replace("{b}", "|").replace("{c}", "|").replace("{d}", "|").split("|")]
+    )
+    for frag in all_frags:
+        buf = ""
+        for ch in frag:
+            if "\u4e00" <= ch <= "\u9fff":
+                buf += ch
+            else:
+                for i in range(len(buf) - 1):
+                    assert buf[i : i + 2] not in all_words, f"模板冲突: {frag} -> {buf[i:i+2]}"
+                buf = ""
+        for i in range(len(buf) - 1):
+            assert buf[i : i + 2] not in all_words, f"模板冲突: {frag} -> {buf[i:i+2]}"
+
+    # 2. 三套排版样式往返 100% 保持锚点词序列与顺序不变
+    with tempfile.TemporaryDirectory() as td:
+        tdp = Path(td)
+        eng = DunyanEngine(
+            burn_db_path=tdp / "p1_burn.sqlite3",
+            identity_path=tdp / "p1_id.json",
+            scrypt_n=2**12,
+        )
+        secret, _ = generate_high_entropy_ascii_name()
+        msg = "Style switch & grace rotation check #2026"
+        t_str = "2026-12-25 22:20"
+        enc = eng.guan_ji_encrypt(msg, "事业", secret, eng.local_device_code, t_str)
+        orig_anchors = vault.extract_anchors_from_text(enc.fortune_text)
+
+        for st in OFFLINE_STYLES:
+            reformatted = eng.reformat_fortune_text(enc.fortune_text, style=st)
+            assert vault.extract_anchors_from_text(reformatted) == orig_anchors, f"样式 {st} 破坏了锚点词"
+
+        # 3. 印信轮换宽限期（24h 可解旧密文，过期后自动清除）
+        eng.rotate_local_identity(grace_hours=24)
+        dec_grace = eng.du_ren_decrypt(
+            format_anchors_with_style(orig_anchors, "oracle"),
+            "事业",
+            secret,
+            t_str,
+            enforce_burn=False,
+        )
+        assert dec_grace.english_plaintext == msg
+
+        # 强制将宽限期改为已过期，验证自动清除并拒绝旧密文
+        id_path = tdp / "p1_id.json"
+        id_data = json.loads(id_path.read_text(encoding="utf-8"))
+        id_data["grace"]["expires_at"] = int(time.time()) - 5
+        id_path.write_text(json.dumps(id_data), encoding="utf-8")
+        try:
+            eng.du_ren_decrypt(enc.fortune_text, "事业", secret, t_str, enforce_burn=False)
+            raise AssertionError("过期过渡槽应已清除并拒绝解密")
+        except ValueError:
+            pass
+        assert "grace" not in json.loads(id_path.read_text(encoding="utf-8"))
+
+    # 4. 本地配置敏感字段硬件 AEAD 封存与旧明文兼容
+    sample_key = "sk-test-hardware-sealed-2026"
+    sealed = seal_local_secret(sample_key)
+    assert sealed.startswith("ENC_V1:") and sample_key not in sealed
+    assert unseal_local_secret(sealed) == sample_key
+    assert unseal_local_secret("legacy-plain-key") == "legacy-plain-key"
+    assert unseal_local_secret("") == ""
+    print("[PASS] 9. P1 三套古风排版 0 冲突门禁、轮换宽限期与硬件 AEAD 封存全部通过！")
+
+
 if __name__ == "__main__":
     test_rfc8439_official_vector()
     test_rfc7748_x25519_official_vector()
@@ -313,4 +517,7 @@ if __name__ == "__main__":
     test_lexicon_and_fuzzy_ascii_packing()
     test_passphrase_floor_and_hanzi_pk()
     test_end_to_end_v2_uniform_and_pfs()
+    test_local_llm_helpers_and_discovery()
+    test_chinese_and_mixed_packing_and_shichen()
+    test_p1_styles_zero_collision_grace_and_secret_seal()
     print("\nALL TESTS PASSED (100% OK)")
