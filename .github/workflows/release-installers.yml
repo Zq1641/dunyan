@@ -1,0 +1,71 @@
+name: Build & Publish Native Installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to attach native installers to"
+        required: true
+        default: "v3.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build Windows Setup.exe (WebView2 + Official Python Embeddable)
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag || github.ref_name }}"
+          $ver = $tag.TrimStart("v")
+          ./build/windows/build_windows_installer.ps1 -Version $ver
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: release/Dunyan-v*-Windows-Setup.exe
+
+  build-linux-deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Linux .deb (GTK3/WebKit2GTK light shell)
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          VER="${TAG#v}"
+          bash build/linux/build_deb.sh "$VER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: release/Dunyan-v*-Linux.deb
+
+  attach-to-release:
+    needs: [build-windows-installer, build-linux-deb]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Upload installers to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          ls -lh artifacts/windows-installer artifacts/linux-deb
+          gh release upload "$TAG" \
+            artifacts/windows-installer/*.exe \
+            artifacts/linux-deb/*.deb \
+            --clobber
