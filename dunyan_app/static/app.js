@@ -284,7 +284,12 @@
           showToast("排盘批注已成");
         }
       } catch (err) {
-        showError("gj-error", `请求失败：${err.message}`);
+        const msg = String((err && err.message) || err);
+        if (msg.includes("Load failed") || msg.includes("Failed to fetch")) {
+          showError("gj-error", `请求失败：本地服务连接中断或模型响应超时（${msg}），建议切换更快的模型或使用纯本地离线模式`);
+        } else {
+          showError("gj-error", `请求失败：${msg}`);
+        }
       } finally {
         btn.disabled = false;
         btn.textContent = "起卦批命";

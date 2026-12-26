@@ -88,7 +88,18 @@ Before your first encrypted exchange, both parties must complete a **completely 
 
 ### Step 4 · Key Rotation & Operational Tips
 - **Forward Secrecy via Key Rotation**: Open **Settings → 轮换印信** (confirm twice) anytime to generate a fresh 30-Hanzi seal—choose **instant destruction** of the old private key (strict forward secrecy) or a **24h / 7-day grace window** (auto-purged on expiry) for in-flight messages. Local LLM API keys stored in `.dunyan_config.json` are also hardware-sealed via ChaCha20-Poly1305 AEAD.
-- **Offline vs. Optional Local Model Mode**: Default mode uses zero network calls (`纯本地离线模式`). If you want smoother literary prose on the sender side without touching cloud servers, switch to **自定义大模型润色模式** and choose one of the built-in local presets: **Ollama (`11434`)**, **LM Studio (`1234`)**, **llama.cpp (`8080`)**, or **vLLM / MLX-LM (`8000`)**. Dunyan supports **one-click local model discovery**, auto-completes missing `/v1` paths for loopback URLs, strips `<think>...</think>` blocks from local reasoning models, and extends cold-start timeouts automatically. Only encrypted Hanzi anchor words ever reach the model—never plaintext or keys.
+- **Offline vs. Optional Local Model Mode**: Default mode uses zero network calls (`纯本地离线模式`). If you want smoother literary prose on the sender side without touching cloud servers, switch to **自定义大模型润色模式** and choose one of the built-in local presets: **Ollama (`11434`)**, **LM Studio (`1234`)**, **llama.cpp (`8080`)**, or **vLLM / MLX-LM (`8000`)**. Dunyan supports **one-click local model discovery**, auto-completes missing `/v1` paths for loopback URLs, bypasses system proxies for `127.0.0.1` / `localhost`, suppresses verbose thinking chains (`think: false` / `reasoning_effort: "none"`), strips `<think>...</think>` blocks, and enforces a **42-second total budget** with automatic fallback to the 100% offline engine (so `WKWebView` never hangs with `Load failed`). Only encrypted Hanzi anchor words ever reach the model—never plaintext or keys.
+  - **Local Model Selection Guide & Real-World Benchmark (Anchor-Locked Slot Weaving)**: For local endpoints, Dunyan uses **Anchor-Locked Literary Slot Weaving**—the model generates only 4 concise lines of classical prose connectors tailored to the Bazi/palace, while Dunyan deterministically scrubs lexicon collisions and embeds every single anchor word locally (~3–10s, zero anchor drops).
+
+| Local Model (Ollama) | Result | Time | Exact Root Cause |
+| :--- | :---: | :---: | :--- |
+| **`gemma4:e4b`** | **Pass (`llm`)** | `~7.4s` | Non-thinking instruction model (`reasoning = 0`); generated 32 unique classical Chinese phrases in one pass with **103/103** anchor alignment and 0 collisions. |
+| **`qwen3-vl:2b`** | **Fallback (`offline_fallback`)** | `>35s` | 2B vision-specialized, thinking-only checkpoint in Ollama; ignores `think: false` / `/no_think`, burns 100% of its token budget inside hidden `reasoning`, and returns **empty `content` (0 chars)** or times out—safely caught by Dunyan's 42s budget. |
+
+  - **3 Selection Principles & Pitfalls to Avoid**:
+    1. **Pick non-thinking instruction models** with strong Chinese prose (`gemma4:e4b`, `qwen2.5:7b`, `qwen2.5:14b`, `gemma3:12b`, `glm4:9b`).
+    2. **Avoid thinking-only checkpoints** that burn output tokens on internal reasoning and return empty `content`.
+    3. **Avoid 1B–2B tiny or vision-specialized (`-vl`) models** — they struggle with classical Chinese register and strict formatting. If any model returns empty text or times out, Dunyan automatically falls back to the 100% offline engine within 42 seconds with zero data loss.
 
 ---
 

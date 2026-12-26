@@ -14,7 +14,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import socket
 import ssl
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -80,6 +82,14 @@ def _is_local_url(url: str) -> bool:
         return False
 
 
+def _open_url(req: urllib.request.Request, timeout: float, ctx: ssl.SSLContext, url: str):
+    """本机回环地址强制绕过系统代理直连，避免 macOS 代理劫持 127.0.0.1/localhost。"""
+    if _is_local_url(url):
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        return opener.open(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout, context=ctx)
+
+
 def _resolve_openai_url(base_url: str) -> str:
     base = base_url.strip().rstrip("/")
     if base.endswith("/chat/completions") or base.endswith("/api/chat"):
@@ -111,7 +121,12 @@ def _resolve_gemini_url(base_url: str, model: str, api_key: str) -> str:
     return url
 
 
-def _http_call(config: LLMConfig, messages: List[dict], temperature: float = 0.35) -> str:
+def _http_call(
+    config: LLMConfig,
+    messages: List[dict],
+    temperature: float = 0.35,
+    timeout_override: Optional[float] = None,
+) -> str:
     proto = (config.protocol or "openai").strip().lower()
     headers = {
         "Content-Type": "application/json",
@@ -119,6 +134,7 @@ def _http_call(config: LLMConfig, messages: List[dict], temperature: float = 0.3
         "User-Agent": "DunyanApp/1.0",
     }
 
+    fallback_payload: Optional[dict] = None
     if proto == "anthropic":
         url = _resolve_anthropic_url(config.base_url)
         sys_parts = [m["content"] for m in messages if m["role"] == "system"]
@@ -157,20 +173,37 @@ def _http_call(config: LLMConfig, messages: List[dict], temperature: float = 0.3
             "stream": False,
             "messages": messages,
         }
+        if _is_local_url(url):
+            # 抑制本地 Ollama/vLLM 思考模型的冗长推理链并限制最大输出长度
+            fallback_payload = {
+                "model": config.model.strip(),
+                "temperature": temperature,
+                "stream": False,
+                "max_tokens": 2048,
+                "messages": messages,
+            }
+            payload["max_tokens"] = 2048
+            payload["think"] = False
+            payload["reasoning_effort"] = "none"
         if config.api_key.strip():
             headers["Authorization"] = f"Bearer {config.api_key.strip()}"
 
     safe_url = _validate_http_url(url)
-    effective_timeout = max(config.timeout_sec, 150) if _is_local_url(safe_url) else config.timeout_sec
-    req = urllib.request.Request(
-        safe_url,
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers=headers,
-        method="POST",
+    effective_timeout = (
+        float(timeout_override)
+        if timeout_override is not None
+        else (max(config.timeout_sec, 90) if _is_local_url(safe_url) else config.timeout_sec)
     )
     ctx = _build_ssl_context()
-    try:
-        with urllib.request.urlopen(req, timeout=effective_timeout, context=ctx) as resp:
+
+    def _send(body_dict: dict) -> str:
+        req = urllib.request.Request(
+            safe_url,
+            data=json.dumps(body_dict, ensure_ascii=False).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        with _open_url(req, timeout=effective_timeout, ctx=ctx, url=safe_url) as resp:
             raw = resp.read().decode("utf-8")
             data = json.loads(raw)
             if proto == "anthropic":
@@ -179,7 +212,24 @@ def _http_call(config: LLMConfig, messages: List[dict], temperature: float = 0.3
             if proto == "gemini":
                 parts = data["candidates"][0]["content"]["parts"]
                 return "".join(p.get("text", "") for p in parts).strip()
-            return (data["choices"][0]["message"].get("content") or "").strip()
+            msg = data["choices"][0]["message"]
+            content = (msg.get("content") or "").strip()
+            reasoning = (msg.get("reasoning") or msg.get("reasoning_content") or "").strip()
+            if not content and reasoning:
+                raise RuntimeError(
+                    "模型将全部输出消耗在内部思考中，未生成正文（如 qwen3-vl:2b 等默认思考模型）；"
+                    "建议切换为 gemma4:e4b 或 qwen2.5:7b 等非思考指令模型"
+                )
+            return content
+
+    try:
+        try:
+            return _send(payload)
+        except urllib.error.HTTPError as e:
+            if e.code == 400 and fallback_payload is not None:
+                # 兼容不支持 think / reasoning_effort 参数的本地服务
+                return _send(fallback_payload)
+            raise
     except urllib.error.HTTPError as e:
         err_body = ""
         try:
@@ -195,7 +245,15 @@ def _http_call(config: LLMConfig, messages: List[dict], temperature: float = 0.3
             429: "触发速率限制",
         }.get(e.code, "服务端返回错误")
         raise RuntimeError(f"HTTP {e.code}（{hint}）| {err_body}") from e
+    except (TimeoutError, socket.timeout) as e:
+        raise RuntimeError(
+            f"请求超时（>{int(effective_timeout)}s），模型响应过慢或处于深度思考循环"
+        ) from e
     except urllib.error.URLError as e:
+        if isinstance(e.reason, (TimeoutError, socket.timeout)):
+            raise RuntimeError(
+                f"请求超时（>{int(effective_timeout)}s），模型响应过慢或处于深度思考循环"
+            ) from e
         raise RuntimeError(f"网络/TLS 连接失败：{e.reason}") from e
     except (KeyError, IndexError, json.JSONDecodeError) as e:
         raise RuntimeError(f"响应解析失败：{e}") from e
@@ -259,7 +317,7 @@ def discover_llm_models(config: LLMConfig) -> Tuple[bool, List[str], str]:
         try:
             safe_url = _validate_http_url(candidate_url)
             req = urllib.request.Request(safe_url, headers=headers, method="GET")
-            with urllib.request.urlopen(req, timeout=10, context=ctx) as resp:
+            with _open_url(req, timeout=10, ctx=ctx, url=safe_url) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             found: List[str] = []
             if isinstance(data, dict):
@@ -307,14 +365,201 @@ def _find_extra_collisions(extracted: List[str], expected: List[str]) -> Tuple[b
     return (j == len(expected)), extras
 
 
+_DEFAULT_HEADINGS = ["命局", "时序", "观象", "总诀"]
+_DEFAULT_OPENINGS = [
+    "观此造之象",
+    "细察其局",
+    "再推其理",
+    "由是观之",
+    "若逢此时",
+    "流转之际",
+]
+_DEFAULT_BRIDGES = ["共映", "互为表里", "自有其序", "亦主", "复见", "终归"]
+_DEFAULT_CLOSINGS = [
+    "大抵顺势而行，守正持中，久则自见分晓。",
+    "凡此种种，宜静观其变，切莫急躁冒进。",
+    "若能谨言慎行，蓄力待时，日后自当渐佳。",
+    "守正持中，顺势而为，终得所期。",
+]
+
+
+def _parse_slot_pack(raw_text: str, extract_fn: Callable[[str], List[str]]) -> Tuple[dict, int]:
+    """解析 LLM 返回的 4 行古风过渡短语，并确定性剔除任何撞入 4096 词海的短语。"""
+    cleaned = _strip_markers(raw_text)
+    raw_lines = [ln.strip() for ln in cleaned.splitlines() if ln.strip()]
+
+    def _split_clean(line: str, min_len: int, max_len: int) -> List[str]:
+        s = re.sub(r"^(?:\d+[.、\s]+)?(?:段首|起句|衔接|收束|过渡|结语)[:：\s]*", "", line)
+        parts = re.split(r"[，,、；;|/]+", s)
+        out: List[str] = []
+        for p in parts:
+            hanzi = "".join(ch for ch in p if "\u4e00" <= ch <= "\u9fff")
+            if min_len <= len(hanzi) <= max_len and not extract_fn(hanzi):
+                if hanzi not in out:
+                    out.append(hanzi)
+        return out
+
+    specs = [
+        ("headings", 2, 4, _DEFAULT_HEADINGS),
+        ("openings", 3, 8, _DEFAULT_OPENINGS),
+        ("bridges", 2, 6, _DEFAULT_BRIDGES),
+        ("closings", 6, 20, _DEFAULT_CLOSINGS),
+    ]
+    pack: dict = {}
+    used_llm_count = 0
+    for idx, (key, min_l, max_l, fallback_list) in enumerate(specs):
+        parsed_items = _split_clean(raw_lines[idx], min_l, max_l) if idx < len(raw_lines) else []
+        if parsed_items:
+            used_llm_count += len(parsed_items)
+            pack[key] = parsed_items
+        else:
+            pack[key] = list(fallback_list)
+    return pack, used_llm_count
+
+
+def _assemble_slot_prose(
+    anchors: List[str], pack: dict, extract_fn: Callable[[str], List[str]]
+) -> str:
+    """用锚点锁定槽位方式组装 4 段古风散文，确保每个锚点零遗漏、零撞词。"""
+    headings = pack["headings"]
+    openings = pack["openings"]
+    bridges = pack["bridges"]
+    closings = pack["closings"]
+
+    n = len(anchors)
+    base, rem = divmod(n, 4)
+    groups: List[List[str]] = []
+    pos = 0
+    for g in range(4):
+        size = base + (1 if g < rem else 0)
+        groups.append(anchors[pos : pos + size])
+        pos += size
+
+    paragraphs: List[str] = []
+    op_idx = 0
+    br_idx = 0
+
+    for g_idx, group in enumerate(groups):
+        heading = headings[g_idx % len(headings)]
+        closing = closings[g_idx % len(closings)]
+        if extract_fn(heading):
+            heading = _DEFAULT_HEADINGS[g_idx % len(_DEFAULT_HEADINGS)]
+        if extract_fn(closing):
+            closing = _DEFAULT_CLOSINGS[g_idx % len(_DEFAULT_CLOSINGS)]
+        if not closing.endswith(("。", "！")):
+            closing = closing + "。"
+
+        clauses: List[str] = []
+        i = 0
+        while i < len(group):
+            chunk = group[i : i + 4]
+            i += len(chunk)
+            op = openings[op_idx % len(openings)]
+            op_idx += 1
+            if extract_fn(op):
+                op = _DEFAULT_OPENINGS[op_idx % len(_DEFAULT_OPENINGS)]
+
+            # 先尝试带古风衔接语拼装；若单句边界意外撞词，则该衔接位回退为 "、"
+            if len(chunk) == 4:
+                b1 = bridges[br_idx % len(bridges)]
+                b2 = bridges[(br_idx + 1) % len(bridges)]
+                br_idx += 2
+                cand = f"{op}，{chunk[0]}与{chunk[1]}{b1}，{b2}{chunk[2]}、{chunk[3]}。"
+                if extract_fn(cand) != chunk:
+                    cand = f"{op}，{chunk[0]}、{chunk[1]}，{chunk[2]}、{chunk[3]}。"
+            elif len(chunk) == 3:
+                b1 = bridges[br_idx % len(bridges)]
+                br_idx += 1
+                cand = f"{op}，{chunk[0]}与{chunk[1]}{b1}，{chunk[2]}。"
+                if extract_fn(cand) != chunk:
+                    cand = f"{op}，{chunk[0]}、{chunk[1]}、{chunk[2]}。"
+            elif len(chunk) == 2:
+                b1 = bridges[br_idx % len(bridges)]
+                br_idx += 1
+                cand = f"{op}，{chunk[0]}与{chunk[1]}{b1}。"
+                if extract_fn(cand) != chunk:
+                    cand = f"{op}，{chunk[0]}、{chunk[1]}。"
+            else:
+                cand = f"{op}，{chunk[0]}。"
+                if extract_fn(cand) != chunk:
+                    cand = f"{chunk[0]}。"
+            clauses.append(cand)
+
+        paragraphs.append(f"【{heading}】" + "".join(clauses) + closing)
+
+    return "\n".join(paragraphs)
+
+
+def _weave_via_slot_pack(
+    config: LLMConfig,
+    anchors: List[str],
+    entry_name: str,
+    bazi_text: str,
+    extract_fn: Callable[[str], List[str]],
+    timeout_sec: float,
+    diagnostics_out: Optional[dict] = None,
+) -> str:
+    """锚点锁定槽位润色：只让模型创作 4 行古风过渡短语，本地确定性安全嵌词，零漏词、零撞词。"""
+    prompt = (
+        f"请为「{entry_name}」命理批注（八字：{bazi_text}）创作古风文言过渡短语，"
+        "严格按如下 4 行格式输出，每项用逗号隔开，不要任何解释、不要标序号：\n"
+        "段首：命局,时序,观象,总诀\n"
+        "起句：观此造之象,细察其局,再推其理,由是观之,若逢此时,流转之际\n"
+        "衔接：共映,互为表里,自有其序,亦主,复见,终归\n"
+        "收束：顺势而行守正持中久则自见分晓,凡此种种宜静观其变切莫急躁,谨言慎行蓄力待时日后自当渐佳,守正持中顺天应人终成大器\n"
+        "请替换成你原创且契合本局的古风表达（保持同样格式，只输出这4行）："
+    )
+    raw_reply = _http_call(
+        config,
+        [{"role": "user", "content": prompt}],
+        temperature=0.65,
+        timeout_override=max(4.0, timeout_sec),
+    )
+    pack, used_llm = _parse_slot_pack(raw_reply, extract_fn)
+    if used_llm < 2:
+        if diagnostics_out is not None:
+            diagnostics_out["error"] = "模型未返回可用的古风过渡短语，已自动回退纯本地排盘"
+        return ""
+
+    assembled = _assemble_slot_prose(anchors, pack, extract_fn)
+    extracted = extract_fn(assembled)
+    if extracted == anchors:
+        if diagnostics_out is not None:
+            diagnostics_out["status"] = "ok_slot_pack"
+            diagnostics_out["slot_phrases"] = used_llm
+        return assembled
+
+    if diagnostics_out is not None:
+        diagnostics_out["error"] = (
+            f"槽位润色校核未通过（需要 {len(anchors)} 词，提取 {len(extracted)} 词）"
+        )
+    return ""
+
+
 def make_smart_llm_weaver(
     config: LLMConfig,
     extract_fn: Callable[[str], List[str]],
     diagnostics_out: Optional[dict] = None,
+    total_budget_sec: float = 42.0,
 ):
-    """构建带撞词自愈修复的通用自定义 LLM 命理编织器。"""
+    """构建带锚点锁定槽位润色与总耗时预算控制的通用自定义 LLM 命理编织器（严控在 WKWebView 60s 超时前返回）。"""
 
     def _weave(anchors: List[str], entry_name: str, bazi_text: str) -> str:
+        deadline = time.monotonic() + max(5.0, float(total_budget_sec))
+        is_local = _is_local_url(config.base_url)
+
+        # 本地模型优先走“锚点锁定槽位润色”：一次轻量调用（~3-10s），零漏词、零撞词
+        if is_local:
+            return _weave_via_slot_pack(
+                config,
+                anchors,
+                entry_name,
+                bazi_text,
+                extract_fn,
+                timeout_sec=min(35.0, max(4.0, deadline - time.monotonic())),
+                diagnostics_out=diagnostics_out,
+            )
+
         user_prompt = (
             f"测算主题：{entry_name}\n"
             f"四柱八字：{bazi_text}\n"
@@ -326,7 +571,8 @@ def make_smart_llm_weaver(
             {"role": "user", "content": user_prompt},
         ]
 
-        raw_reply = _http_call(config, messages, temperature=0.35)
+        first_timeout = min(float(config.timeout_sec), max(4.0, deadline - time.monotonic()))
+        raw_reply = _http_call(config, messages, temperature=0.35, timeout_override=first_timeout)
         clean = _strip_markers(raw_reply)
         extracted = extract_fn(clean)
         if extracted == anchors:
@@ -334,40 +580,25 @@ def make_smart_llm_weaver(
                 diagnostics_out["status"] = "ok_first_try"
             return clean
 
-        for attempt in range(2):
-            all_present, extras = _find_extra_collisions(extracted, anchors)
-            if all_present and extras:
-                unique_extras = list(dict.fromkeys(extras))
-                fix_prompt = (
-                    "你刚才生成的批命文非常自然，所有核心词都在正确位置，"
-                    f"但过渡语句中意外出现了以下禁用二字组合：{', '.join(unique_extras)}。\n"
-                    "请只修改这些过渡句，用其他简单白话替换掉上述禁用组合（不要拆出新的生僻二字词），"
-                    "务必保证所有《》内的核心词一字不动、顺序不变，直接输出修改后的全文。"
-                )
-            else:
-                marked = re.findall(r"《([\u4e00-\u9fff]{2})》", raw_reply)
-                missing = [w for w in anchors if w not in marked][:12]
-                fix_prompt = (
-                    f"校验发现核心词序列未完全对齐（需要 {len(anchors)} 词，当前提取到 {len(extracted)} 词"
-                    + (f"，疑似缺失：{'、'.join(missing)}" if missing else "")
-                    + "）。\n"
-                    "请重新输出 4 段流畅的批命文：严格按原顺序保留全部《》核心词，一个不漏、一个不改，"
-                    "过渡句尽量简短平实（只用常见虚词如：观之、又见、亦主、然则、可见、宜、须、而、之、也）。"
-                )
+        remaining = deadline - time.monotonic()
+        if remaining >= 10.0:
+            # 云端全篇润色未对齐时，优先降级到锚点锁定槽位润色保证成功率
+            slot_out = _weave_via_slot_pack(
+                config,
+                anchors,
+                entry_name,
+                bazi_text,
+                extract_fn,
+                timeout_sec=remaining,
+                diagnostics_out=diagnostics_out,
+            )
+            if slot_out:
+                return slot_out
 
-            messages.append({"role": "assistant", "content": raw_reply})
-            messages.append({"role": "user", "content": fix_prompt})
-            raw_reply = _http_call(config, messages, temperature=0.2)
-            clean = _strip_markers(raw_reply)
-            extracted = extract_fn(clean)
-            if extracted == anchors:
-                if diagnostics_out is not None:
-                    diagnostics_out["status"] = f"ok_repaired_{attempt + 1}"
-                return clean
-
-        if diagnostics_out is not None:
+        if diagnostics_out is not None and "error" not in diagnostics_out:
             diagnostics_out["error"] = (
-                f"模型输出未能对齐全部 {len(anchors)} 个词（最终提取 {len(extracted)} 词）"
+                f"模型输出未能对齐全部 {len(anchors)} 个词（最终提取 {len(extracted)} 词），"
+                "建议使用 7B+ 非思考指令模型（如 qwen2.5:7b）"
             )
         return ""
 

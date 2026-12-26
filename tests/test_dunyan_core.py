@@ -510,6 +510,106 @@ def test_p1_styles_zero_collision_grace_and_secret_seal() -> None:
     print("[PASS] 9. P1 三套古风排版 0 冲突门禁、轮换宽限期与硬件 AEAD 封存全部通过！")
 
 
+def test_local_llm_proxy_bypass_400_fallback_and_budget():
+    import io
+    import json
+    import urllib.error
+    import urllib.request
+    from unittest import mock
+
+    from dunyan_core import llm_weaver
+
+    # 1) 验证本机回环地址绕过系统代理（使用 ProxyHandler({})）
+    seen_proxy = []
+    class _FakeResp:
+        def __init__(self, body: str):
+            self._body = body.encode("utf-8")
+        def read(self):
+            return self._body
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    class _FakeOpener:
+        def open(self, req, timeout=None):
+            seen_proxy.append((req.full_url, timeout))
+            return _FakeResp(json.dumps({"choices": [{"message": {"content": "连通"}}]}))
+
+    def _fake_build_opener(handler):
+        assert isinstance(handler, urllib.request.ProxyHandler)
+        assert handler.proxies == {}, f"Expected empty proxy map, got {handler.proxies}"
+        return _FakeOpener()
+
+    cfg = llm_weaver.LLMConfig(
+        mode="llm", protocol="openai", base_url="http://127.0.0.1:11434/v1", model="qwen2.5:7b"
+    )
+    with mock.patch("urllib.request.build_opener", side_effect=_fake_build_opener):
+        ok, msg = llm_weaver.test_llm_connection(cfg)
+    assert ok and "连通" in msg, f"Expected success, got {(ok, msg)}"
+    assert seen_proxy and seen_proxy[0][0].startswith("http://127.0.0.1:11434/")
+
+    # 2) 验证本地 OpenAI payload 包含 think=False/max_tokens，且遇到 HTTP 400 自动回退最小 payload
+    payloads = []
+    class _RetryOpener:
+        def open(self, req, timeout=None):
+            data = json.loads(req.data.decode("utf-8"))
+            payloads.append(data)
+            if len(payloads) == 1:
+                raise urllib.error.HTTPError(
+                    req.full_url, 400, "Bad Request", {}, io.BytesIO(b"unknown field think")
+                )
+            return _FakeResp(json.dumps({"choices": [{"message": {"content": "ok"}}]}))
+
+    with mock.patch("urllib.request.build_opener", return_value=_RetryOpener()):
+        reply = llm_weaver._http_call(cfg, [{"role": "user", "content": "hi"}], timeout_override=10.0)
+    assert reply == "ok"
+    assert payloads[0].get("think") is False and payloads[0].get("reasoning_effort") == "none"
+    assert payloads[0].get("max_tokens") == 2048
+    assert "think" not in payloads[1] and "reasoning_effort" not in payloads[1]
+
+    # 3) 验证空正文但含 reasoning 的思考模型返回精准中文提示
+    class _ThinkingOnlyOpener:
+        def open(self, req, timeout=None):
+            return _FakeResp(
+                json.dumps({"choices": [{"message": {"content": "", "reasoning": "long thought"}}]})
+            )
+
+    try:
+        with mock.patch("urllib.request.build_opener", return_value=_ThinkingOnlyOpener()):
+            llm_weaver._http_call(cfg, [{"role": "user", "content": "hi"}], timeout_override=10.0)
+        raise AssertionError("Expected RuntimeError for thinking-only empty content")
+    except RuntimeError as exc:
+        assert "内部思考" in str(exc), f"Unexpected error: {exc}"
+
+    # 4) 验证本地锚点锁定槽位润色：自动剔除撞词、100% 保留锚点顺序
+    diag = {}
+    sample_anchors = ["柄然", "政骋", "谋固", "货敛", "朋散", "儒精", "疆然", "疆振"]
+    def _fake_extract(txt: str):
+        return [w for w in sample_anchors if w in txt]
+
+    def _fake_slot_http(c, msgs, temperature=0.35, timeout_override=None):
+        return (
+            "段首：命局，时序，观象，总诀\n"
+            "起句：观此命格之象，细察其气机，柄然撞词，再推其脉络\n"
+            "衔接：气象交融，自有其韵，再逢，终归\n"
+            "收束：循势而行守正以待机，凡此种种宜静观其变，谨言慎行蓄力待时，守正持中终成栋梁"
+        )
+
+    weaver = llm_weaver.make_smart_llm_weaver(
+        cfg,
+        extract_fn=_fake_extract,
+        diagnostics_out=diag,
+        total_budget_sec=20.0,
+    )
+    with mock.patch.object(llm_weaver, "_http_call", side_effect=_fake_slot_http):
+        out = weaver(sample_anchors, "事业", "甲子年")
+    assert out and _fake_extract(out) == sample_anchors
+    assert "观此命格之象" in out and "气象交融" in out
+    assert diag.get("status") == "ok_slot_pack"
+    print("[PASS] 10. 本地 LLM 绕过代理、400 回退、空正文诊断与锚点锁定槽位润色全部通过！")
+
+
 if __name__ == "__main__":
     test_rfc8439_official_vector()
     test_rfc7748_x25519_official_vector()
@@ -520,4 +620,5 @@ if __name__ == "__main__":
     test_local_llm_helpers_and_discovery()
     test_chinese_and_mixed_packing_and_shichen()
     test_p1_styles_zero_collision_grace_and_secret_seal()
+    test_local_llm_proxy_bypass_400_fallback_and_budget()
     print("\nALL TESTS PASSED (100% OK)")
