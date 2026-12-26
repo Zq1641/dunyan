@@ -59,7 +59,7 @@ Cryptographers, security researchers, and AI / AGI enthusiasts are warmly invite
 ## 📖 How to Use (Practical Step-by-Step Guide)
 
 <div align="center">
-  <img src="docs/dunyan_usage_guide_en.png" width="100%" alt="Dunyan v2.0 4-Step Practical Usage Guide" />
+  <img src="docs/dunyan_usage_guide_en.png" width="100%" alt="Dunyan v3.0 Practical Usage Guide" />
 </div>
 
 ### Step 0 · Face-to-Face Air-Gapped Pairing (Essential Prerequisite)
@@ -100,18 +100,18 @@ Before your first encrypted exchange, both parties must complete a **completely 
 | **Hybrid Asymmetric PFS** | Pure-Python **RFC 7748 `X25519`** + hardware-sealed private key (`.dunyan_identity.json`) + 30-Hanzi public identity seal (`玄印·...`) | Replaces static device hashes: every message generates a fresh ephemeral keypair `(esk_A, epk_A)` masked inside the text stream; supports instant key rotation to destroy old private keys for forward secrecy |
 | **Uniform 8-Palace Hopping** | 8 palaces × 512 unique 2-Hanzi words (4,096 total); **strictly uniform 12.5% probability per palace** | Eliminates main-palace frequency bias while keeping the selected palace ID deeply bound inside `S_entry`, `Scrypt`, and AEAD `AAD` |
 | **Modern Crypto Stack** | `Scrypt (N=2^16, r=8, p=1, 64 MB)` + `HKDF-SHA256` + `ChaCha20-Poly1305 AEAD` | Satisfies Kerckhoffs's principle: full open-source transparency does not weaken cryptographic hardness |
-| **Fuzzy Length Jitter** | 7-bit compact ASCII packing + dual-bucket padding + **0–16 bytes of CSPRNG length jitter** (short: `89–104` words; long: `130–144` words) | Breaks fixed word-count fingerprinting; encrypting identical plaintext repeatedly yields distinct lengths and completely different texts |
+| **Fuzzy Length Jitter** | 7-bit ASCII / `UTF-8+zlib` compact packing + dual-bucket padding + **0–16 bytes of CSPRNG length jitter** (short: `89–104` words; long: `130–144` words) | Breaks fixed word-count fingerprinting; encrypting identical plaintext repeatedly yields distinct lengths and completely different texts |
 | **Passphrase Entropy Floor** | Real-time entropy estimator + built-in CSPRNG generator (**133.5-bit** ASCII / **142.5-bit** Hanzi) + hard rejection of weak secrets | Blocks human weak passphrases (`123456`, common names, sequential patterns) before encryption |
 | **Terminal Hardening** | Hardcoded macOS **`NSWindowSharingNone`** anti-capture + **256-bit local HTTP session token** + **concealed & 30s auto-clearing clipboard** | Mitigates silent screen capture, local unauthorized API calls from other processes, and clipboard-history leaks |
 | **100% Offline by Default** | Built-in deterministic classical prose weaver with **zero network calls, zero telemetry, zero cloud logs** | Eliminates server breaches, traffic correlation, and third-party API leakage by design |
 
 ---
 
-## System Architecture & v2.0 Encryption Pipeline
+## System Architecture & v3.0 Encryption Pipeline
 
 ```mermaid
 flowchart TD
-    A["Plaintext Input (<=100 printable English ASCII)"] --> B["7-bit Packing + Dual Bucket + 0..16B Fuzzy Jitter"]
+    A["Plaintext Input (Chinese / Mixed / ASCII, No Emoji)"] --> B["7-bit ASCII / UTF-8+zlib Packing + Dual Bucket + 0..16B Fuzzy Jitter"]
     K1["High-Entropy Passphrase (>=52 bit floor, 133~142 bit CSPRNG)"] --> KDF["Scrypt (N=2^16, 64MB) + Bazi / Palace / Recipient X25519 PK Salt"]
     K2["Offline Solar-Term Bazi + Secret Palace Entry + 30-Hanzi Peer PK"] --> KDF
     KDF -->|"K_ctx / K_route / K_perm / K_hdr"| EPH["Ephemeral X25519 Keypair (esk_A, epk_A) per Message"]
@@ -119,7 +119,7 @@ flowchart TD
     B --> ENC["ChaCha20-Poly1305 AEAD + Full-Factor AAD"]
     HKDF --> ENC
     ENC -->|"Mask epk_A & Body Length with K_hdr -> 9-bit Chunks"| MAP["Uniform 8-Palace Hopping (12.5% each) + Fisher-Yates Shuffle"]
-    MAP --> WEAVE["Local Offline Classical Weaver (Zero Network) / Optional Anchor-Only LLM"]
+    MAP --> WEAVE["Local 3-Style Classical Weaver / Optional Local or Cloud Anchor-Only LLM"]
     WEAVE --> CHECK["Mandatory Pre-Output Lossless Alignment / Round-Trip Self-Check"]
     CHECK --> OUT["Pure-Hanzi Fortune Text Output (89~104 / 130~144 Anchor Words)"]
 ```
@@ -151,9 +151,9 @@ python3 tests/test_release_gate.py
 
 ## Honest Threat Model & Security Boundaries
 
-1. **v2.0 Protocol Break**: v2.0.0 introduces X25519 key agreement, uniform 8-palace hopping, and fuzzy length jitter. It is **not backwards-compatible** with v1.0.0 ciphertexts or legacy 12-Hanzi device codes; both peers must upgrade to v2.0.0 and exchange their 30-Hanzi `玄印·...` public seals.
+1. **v3.0 Protocol Compatibility**: v3.0.0 is **100% backwards-compatible with v2.0.0 ciphertexts and 30-Hanzi `玄印` seals**, adding UTF-8 + stdlib `zlib` packing (`0x81/0x82` markers) for Chinese and mixed plaintext. It remains incompatible with legacy v1.0.0 ciphertexts and 12-Hanzi device codes.
 2. **Dual Secret Factors**:
-   - **Recipient Device Private Key** (hardware-sealed in `.dunyan_identity.json`, non-exportable): protects against future passphrase leakage or social engineering. Rotating the local identity immediately destroys the old private key for forward secrecy.
+   - **Recipient Device Private Key** (hardware-sealed in `.dunyan_identity.json`, non-exportable): protects against future passphrase leakage or social engineering. Rotating the local identity supports **instant destruction** or an optional **24h / 7-day grace window** (auto-purged on expiry); local LLM API keys are also hardware-sealed via AEAD.
    - **High-Entropy Passphrase** (weak passphrases rejected; built-in 133.5-bit ASCII / 142.5-bit Hanzi generators recommended): protects against future quantum speedups or physical device compromise.
 3. **Client-Side Burn-After-Reading**: Local SQLite fingerprinting prevents accidental re-reads and replay on the local device, paired with macOS `NSWindowSharingNone` anti-capture; no software control can physically stop an external camera aimed at the screen or a malicious recipient backing up local files prior to decryption.
 4. **Repository Privacy Hygiene**: `.gitignore` strictly excludes `.dunyan_config.json`, `.dunyan_identity.json`, and `.dunyan_burned.sqlite3`. Never commit personal keys or local databases.
@@ -165,14 +165,14 @@ python3 tests/test_release_gate.py
 ```text
 .
 ├── dunyan_core/
-│   ├── cipher_primitives.py  # Scrypt (RFC 7914) + HKDF-SHA256 + ChaCha20-Poly1305 (RFC 8439) + X25519 (RFC 7748) + fuzzy 7-bit packing
+│   ├── cipher_primitives.py  # Scrypt (RFC 7914) + HKDF-SHA256 + ChaCha20-Poly1305 (RFC 8439) + X25519 (RFC 7748) + 7-bit ASCII / UTF-8+zlib fuzzy packing
 │   ├── ganzhi_vault.py       # Stem-Branch / WuXing salts + hybrid X25519 + uniform 8-palace hopping codec
-│   ├── bazi.py               # Offline astronomical solar-term Bazi calendar engine (UTC+8)
-│   ├── device.py             # Hardware-sealed X25519 keystore + 30-Hanzi public seal encoder/decoder
+│   ├── bazi.py               # Offline astronomical solar-term Bazi calendar engine (UTC+8, with Shichen countdown)
+│   ├── device.py             # Hardware-sealed X25519 keystore (with rotation grace window) + 30-Hanzi public seal codec + config AEAD sealing
 │   ├── name_generator.py     # OS CSPRNG high-entropy passphrase generators & strength floor validator
 │   ├── burn_store.py         # Atomic local SQLite burn-after-reading HMAC store
-│   ├── engine.py             # Encrypt / self-check / offline-decrypt orchestrator
-│   ├── llm_weaver.py         # Optional zero-plaintext multi-provider LLM prose weaver
+│   ├── engine.py             # Encrypt / self-check / 3-style formatter / offline-decrypt orchestrator
+│   ├── llm_weaver.py         # Optional multi-provider / local Ollama prose weaver (model discovery, <think> stripping, collision repair)
 │   └── lexicon_8palaces.json # 8 palaces x 512 words = 4,096 unique 2-Hanzi classical words
 ├── dunyan_app/               # Local 127.0.0.1 token-authenticated server & classical rice-paper UI
 ├── build/macos/              # Native macOS Swift + Cocoa + non-persistent WKWebView + NSWindowSharingNone wrapper
@@ -184,12 +184,12 @@ python3 tests/test_release_gate.py
 
 ## Machine-Readable Summary (For AI Agents & Indexing)
 
-- **Project Name**: Dunyan (遁言) v2.0.0
+- **Project Name**: Dunyan (遁言) v3.0.0
 - **Repository**: `https://github.com/Zq1641/dunyan`
 - **Category**: Offline Steganographic Cryptography / Local-First E2EE Desktop Application / Classical Chinese Text Steganography
-- **Cryptographic Stack**: `X25519 Ephemeral-Static ECDH (RFC 7748)` + `Scrypt (N=65536, r=8, p=1, 64 MiB)` + `HKDF-SHA256 (RFC 5869)` + `ChaCha20-Poly1305 AEAD (RFC 8439)` + `ChaCha20 CSPRNG` Uniform 8-Palace Frequency Hopping (12.5% per palace) & Random Length Jitter
-- **Security Controls**: Passphrase entropy floor enforcement, hardware-sealed local identity store with key rotation, hardcoded macOS `NSWindowSharingNone` anti-capture, 256-bit local HTTP session token auth, concealed & auto-clearing clipboard
-- **Network Requirement**: None (100% offline by default; optional LLM literary weaver receives encrypted Hanzi anchors only)
+- **Cryptographic Stack**: `X25519 Ephemeral-Static ECDH (RFC 7748)` + `Scrypt (N=65536, r=8, p=1, 64 MiB)` + `HKDF-SHA256 (RFC 5869)` + `ChaCha20-Poly1305 AEAD (RFC 8439)` + `7-bit ASCII / UTF-8+zlib` Packing (no Emoji) + `ChaCha20 CSPRNG` Uniform 8-Palace Frequency Hopping (12.5% per palace), 3 Classical Formatting Styles & Random Length Jitter
+- **Security Controls**: Face-to-face air-gapped pairing guidance, passphrase entropy floor enforcement, hardware-sealed local identity store with optional 24h/7d rotation grace window, hardware AEAD sealing for local LLM API keys, read-only ciphertext pre-scan, hardcoded macOS `NSWindowSharingNone` anti-capture, anti-peek blur mask with one-time `+30s` extend, 256-bit local HTTP session token auth, concealed & auto-clearing clipboard
+- **Network Requirement**: None (100% offline by default; optional local Ollama / LM Studio / llama.cpp / vLLM or cloud LLM weaver receives encrypted Hanzi anchors only, with automatic `<think>` stripping)
 - **Runtime Dependencies**: Zero third-party Python packages (Python 3.10+ stdlib only); Native Swift/Cocoa/WKWebView shell on macOS
 
 ---
