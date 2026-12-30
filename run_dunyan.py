@@ -11,6 +11,7 @@ import argparse
 import os
 import signal
 import socket
+import sys
 import threading
 import webbrowser
 from urllib.parse import urlencode, urlunparse
@@ -29,6 +30,13 @@ def _find_port(preferred: int = 18926) -> int:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
     parser = argparse.ArgumentParser(description="遁言本地服务")
     parser.add_argument("--no-browser", action="store_true", help="不自动拉起外部浏览器（供原生桌面壳托管）")
     parser.add_argument("--port", type=int, default=18926, help="监听端口（0 表示自动分配空闲端口）")
