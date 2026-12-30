@@ -149,6 +149,81 @@ body {
   background: rgba(168, 139, 89, 0.12);
 }
 
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-switcher {
+  position: relative;
+}
+
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid var(--gold-soft);
+  border-radius: 999px;
+  background: var(--paper-card);
+  color: var(--ink);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.lang-btn:hover {
+  border-color: var(--gold);
+  background: rgba(168, 139, 89, 0.12);
+}
+
+.lang-caret {
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 158px;
+  padding: 6px;
+  background: var(--paper-card);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(30, 28, 26, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 150;
+}
+
+.lang-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.lang-option:hover {
+  background: rgba(168, 139, 89, 0.16);
+}
+
+.lang-option.active {
+  background: var(--cinnabar);
+  color: #FAF6ED;
+  font-weight: 600;
+}
+
 /* 首页双卡片 */
 .home-stage {
   flex: 1;

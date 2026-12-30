@@ -13,6 +13,7 @@ import json
 import mimetypes
 import os
 import secrets
+import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -42,6 +43,9 @@ CONFIG_PATH = _default_data_dir() / ".dunyan_config.json"
 ICON_PATH = PROJECT_ROOT / "ui_references" / "00_遁言APP图标_icon.jpg"
 
 
+ALLOWED_UI_LANGS = ("zh", "en", "fr", "ja", "ko", "pt", "es", "de", "it", "ru")
+
+
 class AppState:
     def __init__(
         self,
@@ -55,12 +59,15 @@ class AppState:
             identity_path=identity_path,
             scrypt_n=scrypt_n,
         )
+        self._config_lock = threading.Lock()
+        self._crypto_sem = threading.Semaphore(2)
         env_tok = os.environ.get("DUNYAN_SESSION_TOKEN", "").strip()
         self.session_token = (session_token or env_tok or secrets.token_urlsafe(32)).strip()
         self.config: Dict[str, Any] = self._load_config()
 
     def _load_config(self) -> Dict[str, Any]:
         default_cfg: Dict[str, Any] = {
+            "ui_lang": "zh",
             "llm": {
                 "mode": "offline",
                 "protocol": "openai",
@@ -74,6 +81,8 @@ class AppState:
             return default_cfg
         try:
             loaded = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            lang_in = str(loaded.get("ui_lang", "zh")).strip().lower()
+            default_cfg["ui_lang"] = lang_in if lang_in in ALLOWED_UI_LANGS else "zh"
             llm_in = loaded.get("llm", {})
             if "mode" not in llm_in and "enabled" in llm_in:
                 llm_in["mode"] = "llm" if llm_in.get("enabled") else "offline"
@@ -87,42 +96,55 @@ class AppState:
             return default_cfg
 
     def save_config(self, new_cfg: Dict[str, Any]) -> None:
-        if "llm" in new_cfg:
-            llm_in = new_cfg["llm"]
-            mode = str(llm_in.get("mode", "offline")).strip().lower()
-            self.config["llm"]["mode"] = "llm" if mode == "llm" else "offline"
-            proto = str(llm_in.get("protocol", "openai")).strip().lower()
-            self.config["llm"]["protocol"] = (
-                proto if proto in ("openai", "anthropic", "gemini") else "openai"
+        with self._config_lock:
+            if "ui_lang" in new_cfg:
+                lang_in = str(new_cfg.get("ui_lang", "zh")).strip().lower()
+                if lang_in in ALLOWED_UI_LANGS:
+                    self.config["ui_lang"] = lang_in
+            if "llm" in new_cfg:
+                llm_in = new_cfg["llm"]
+                mode = str(llm_in.get("mode", "offline")).strip().lower()
+                self.config["llm"]["mode"] = "llm" if mode == "llm" else "offline"
+                proto = str(llm_in.get("protocol", "openai")).strip().lower()
+                self.config["llm"]["protocol"] = (
+                    proto if proto in ("openai", "anthropic", "gemini") else "openai"
+                )
+                self.config["llm"]["base_url"] = str(llm_in.get("base_url", "")).strip()
+                self.config["llm"]["model"] = str(llm_in.get("model", "")).strip()
+                key_in = str(llm_in.get("api_key", ""))
+                if key_in and key_in != "********":
+                    self.config["llm"]["api_key"] = key_in.strip()
+                elif key_in == "":
+                    self.config["llm"]["api_key"] = ""
+            if "contacts" in new_cfg and isinstance(new_cfg["contacts"], list):
+                cleaned = []
+                for item in new_cfg["contacts"]:
+                    label = str(item.get("label", "")).strip()
+                    code = str(item.get("device_code", "")).strip()
+                    if label and code:
+                        cleaned.append({"label": label, "device_code": code})
+                self.config["contacts"] = cleaned
+            disk_cfg = {
+                "ui_lang": self.config.get("ui_lang", "zh"),
+                "llm": dict(self.config["llm"]),
+                "contacts": self.config["contacts"],
+            }
+            if disk_cfg["llm"].get("api_key"):
+                disk_cfg["llm"]["api_key"] = seal_local_secret(disk_cfg["llm"]["api_key"])
+            CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+            tmp_path = CONFIG_PATH.with_suffix(".tmp")
+            tmp_path.write_text(
+                json.dumps(disk_cfg, ensure_ascii=False, indent=2), encoding="utf-8"
             )
-            self.config["llm"]["base_url"] = str(llm_in.get("base_url", "")).strip()
-            self.config["llm"]["model"] = str(llm_in.get("model", "")).strip()
-            key_in = str(llm_in.get("api_key", ""))
-            if key_in and key_in != "********":
-                self.config["llm"]["api_key"] = key_in.strip()
-            elif key_in == "":
-                self.config["llm"]["api_key"] = ""
-        if "contacts" in new_cfg and isinstance(new_cfg["contacts"], list):
-            cleaned = []
-            for item in new_cfg["contacts"]:
-                label = str(item.get("label", "")).strip()
-                code = str(item.get("device_code", "")).strip()
-                if label and code:
-                    cleaned.append({"label": label, "device_code": code})
-            self.config["contacts"] = cleaned
-        disk_cfg = {
-            "llm": dict(self.config["llm"]),
-            "contacts": self.config["contacts"],
-        }
-        if disk_cfg["llm"].get("api_key"):
-            disk_cfg["llm"]["api_key"] = seal_local_secret(disk_cfg["llm"]["api_key"])
-        CONFIG_PATH.write_text(
-            json.dumps(disk_cfg, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        try:
-            os.chmod(CONFIG_PATH, 0o600)
-        except OSError:
-            pass
+            try:
+                os.chmod(tmp_path, 0o600)
+            except OSError:
+                pass
+            os.replace(tmp_path, CONFIG_PATH)
+            try:
+                os.chmod(CONFIG_PATH, 0o600)
+            except OSError:
+                pass
 
     def get_llm_config(self, override: Dict[str, Any] | None = None) -> LLMConfig:
         llm = dict(self.config["llm"])
@@ -152,6 +174,11 @@ def make_handler(state: AppState):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+                "connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+            )
 
         def _is_valid_local_request(self) -> bool:
             host = (self.headers.get("Host") or "").strip().lower()
@@ -285,6 +312,7 @@ def make_handler(state: AppState):
                             "palaces": list(PALACE_NAMES),
                             "work_mode": llm.get("mode", "offline"),
                             "llm_model": llm.get("model", ""),
+                            "ui_lang": state.config.get("ui_lang", "zh"),
                             "contacts": state.config.get("contacts", []),
                         },
                     )
@@ -358,6 +386,17 @@ def make_handler(state: AppState):
                 body = self._read_json()
             except Exception as exc:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"请求格式无效: {exc}"})
+                return
+
+            if path == "/api/settings/lang":
+                try:
+                    lang = str(body.get("ui_lang", "zh")).strip().lower()
+                    if lang not in ALLOWED_UI_LANGS:
+                        raise ValueError(f"Unsupported language: {lang}")
+                    state.save_config({"ui_lang": lang})
+                    self._send_json(HTTPStatus.OK, {"ok": True, "ui_lang": state.config["ui_lang"]})
+                except Exception as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
                 return
 
             if path == "/api/settings":
@@ -447,26 +486,28 @@ def make_handler(state: AppState):
                                 diag["error"] = str(exc)
                                 return ""
 
-                        res = state.engine.guan_ji_encrypt(
-                            english_plaintext=plaintext,
-                            entry=entry,
-                            name_secret=name_secret,
-                            target_device_code=target_device_code,
-                            llm_weaver=_safe_weaver,
-                            max_llm_retries=1,
-                        )
+                        with state._crypto_sem:
+                            res = state.engine.guan_ji_encrypt(
+                                english_plaintext=plaintext,
+                                entry=entry,
+                                name_secret=name_secret,
+                                target_device_code=target_device_code,
+                                llm_weaver=_safe_weaver,
+                                max_llm_retries=1,
+                            )
                         if used_llm_text["val"] and res.fortune_text == used_llm_text["val"]:
                             weaver_mode = "llm"
                         else:
                             weaver_mode = "offline_fallback"
                             llm_diagnostic = diag.get("error", "模型润色未通过校核，已回退纯本地排盘")
                     else:
-                        res = state.engine.guan_ji_encrypt(
-                            english_plaintext=plaintext,
-                            entry=entry,
-                            name_secret=name_secret,
-                            target_device_code=target_device_code,
-                        )
+                        with state._crypto_sem:
+                            res = state.engine.guan_ji_encrypt(
+                                english_plaintext=plaintext,
+                                entry=entry,
+                                name_secret=name_secret,
+                                target_device_code=target_device_code,
+                            )
 
                     self._send_json(
                         HTTPStatus.OK,
@@ -521,13 +562,14 @@ def make_handler(state: AppState):
                     name_secret = str(body.get("name_secret", ""))
                     sent_beijing_time = str(body.get("sent_beijing_time", "")).strip()
 
-                    res = state.engine.du_ren_decrypt(
-                        fortune_text=fortune_text,
-                        entry=entry,
-                        name_secret=name_secret,
-                        sent_beijing_time=sent_beijing_time,
-                        enforce_burn=True,
-                    )
+                    with state._crypto_sem:
+                        res = state.engine.du_ren_decrypt(
+                            fortune_text=fortune_text,
+                            entry=entry,
+                            name_secret=name_secret,
+                            sent_beijing_time=sent_beijing_time,
+                            enforce_burn=True,
+                        )
                     self._send_json(
                         HTTPStatus.OK,
                         {
@@ -566,5 +608,6 @@ def create_server(
         session_token=session_token,
     )
     server = ThreadingHTTPServer((host, port), make_handler(state))
+    server.daemon_threads = True
     setattr(server, "session_token", state.session_token)
     return server

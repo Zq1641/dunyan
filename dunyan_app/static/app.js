@@ -1,5 +1,7 @@
-/* 遁言（Dunyan APP）v2.0 前端交互逻辑 */
+/* 遁言（Dunyan APP）v3.0 前端交互逻辑 */
 (function () {
+  const I18N = window.DUNYAN_I18N;
+  const t = (k, v) => (I18N ? I18N.t(k, v) : k);
   const PALACES = ["亲友", "学业", "事业", "财运", "婚姻", "运程", "健康", "性格"];
   let gjPalace = "事业";
   let drPalace = "事业";
@@ -9,10 +11,14 @@
   let burnSecondsLeft = 0;
   let burnExtended = false;
   let burnPeekRevealed = false;
+  let lastShichenMinutesLeft = null;
+  let lastInspectData = null;
+  let burnState = "waiting"; // "waiting" | "active" | "burned"
   let strengthTimer = null;
   let rotateConfirmTimer = null;
   let rotateArmed = false;
   let currentStyle = "classic";
+  let langSyncedFromServer = false;
 
   const metaEl = document.querySelector('meta[name="dunyan-token"]');
   const sessionToken = metaEl ? metaEl.getAttribute("content") || "" : "";
@@ -82,13 +88,67 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "palace-pill" + (p === activeName ? " active" : "");
-      btn.textContent = p;
+      btn.textContent = I18N ? I18N.palaceLabel(p) : p;
       btn.addEventListener("click", () => {
         onPick(p);
         renderPalaceRow(containerId, p, onPick);
       });
       box.appendChild(btn);
     });
+  }
+
+  function renderShichenWarn() {
+    const shichenWarnEl = $("gj-shichen-warn");
+    if (!shichenWarnEl) return;
+    if (typeof lastShichenMinutesLeft === "number" && lastShichenMinutesLeft <= 10) {
+      shichenWarnEl.textContent = t("shichen_warn_fmt", { m: lastShichenMinutesLeft });
+      shichenWarnEl.classList.remove("hidden");
+    } else {
+      shichenWarnEl.textContent = "";
+      shichenWarnEl.classList.add("hidden");
+    }
+  }
+
+  function renderInspectStatus() {
+    const inspectEl = $("dr-paste-inspect");
+    if (!inspectEl) return;
+    if (!lastInspectData || lastInspectData.status === "empty") {
+      inspectEl.textContent = "";
+      inspectEl.className = "paste-inspect";
+      return;
+    }
+    const n = lastInspectData.anchor_count || 0;
+    let msg = lastInspectData.message || "";
+    if (lastInspectData.status === "ok") {
+      const bucket = n <= 104 ? t("inspect_bucket_short") : t("inspect_bucket_long");
+      msg = t("inspect_ok", { n, b: bucket });
+    } else if (lastInspectData.status === "none") {
+      msg = t("inspect_none");
+    } else if (lastInspectData.status === "too_short") {
+      msg = t("inspect_short", { n });
+    } else if (lastInspectData.status === "too_long") {
+      msg = t("inspect_long", { n });
+    }
+    inspectEl.textContent = msg;
+    inspectEl.className =
+      "paste-inspect " + (lastInspectData.status === "ok" ? "ok" : "warn");
+  }
+
+  function updatePlaintextCounter() {
+    const pt = $("gj-plaintext");
+    const counter = $("gj-char-counter");
+    if (!pt || !counter) return;
+    const val = pt.value;
+    if (/^[\x20-\x7E]*$/.test(val)) {
+      counter.textContent = t("char_count_ascii", { n: val.length });
+      counter.classList.toggle("warn", val.length > 100);
+      return;
+    }
+    const utf8Encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+    const byteLen = utf8Encoder ? utf8Encoder.encode(val).length : val.length * 3;
+    const hasForbidden = /[\uD800-\uDFFF\u2600-\u27BF\uFE0E\uFE0F\u200D\x00-\x1F\x7F]/.test(val);
+    counter.textContent = t("char_count_utf8", { b: byteLen });
+    counter.classList.toggle("warn", hasForbidden || byteLen > 120);
   }
 
   async function refreshStatus() {
@@ -99,6 +159,13 @@
 
       localDeviceCode = data.local_device_code;
       contactsCache = data.contacts || [];
+      if (!langSyncedFromServer && data.ui_lang && I18N) {
+        langSyncedFromServer = true;
+        if (I18N.getLang() !== data.ui_lang) {
+          I18N.setLang(data.ui_lang);
+          refreshUiLanguage();
+        }
+      }
 
       $("home-bj-time").textContent = data.beijing_time_short;
       $("home-bazi").textContent = data.bazi_text;
@@ -106,16 +173,9 @@
 
       $("gj-bj-time").textContent = data.beijing_time_short;
       $("gj-bazi").textContent = data.bazi_text;
-      const shichenWarnEl = $("gj-shichen-warn");
-      if (shichenWarnEl) {
-        if (typeof data.shichen_minutes_left === "number" && data.shichen_minutes_left <= 10) {
-          shichenWarnEl.textContent = `距换时辰约 ${data.shichen_minutes_left} 分钟`;
-          shichenWarnEl.classList.remove("hidden");
-        } else {
-          shichenWarnEl.textContent = "";
-          shichenWarnEl.classList.add("hidden");
-        }
-      }
+      lastShichenMinutesLeft =
+        typeof data.shichen_minutes_left === "number" ? data.shichen_minutes_left : null;
+      renderShichenWarn();
 
       $("p-year").textContent = data.pillars.year + "年";
       $("p-month").textContent = data.pillars.month + "月";
@@ -136,7 +196,7 @@
     dl.textContent = "";
     const selfOpt = document.createElement("option");
     selfOpt.value = localDeviceCode;
-    selfOpt.label = "本机印信";
+    selfOpt.label = t("set_self_seal_label");
     dl.appendChild(selfOpt);
     contactsCache.forEach((c) => {
       const opt = document.createElement("option");
@@ -152,7 +212,7 @@
     if (!secret || !secret.trim()) {
       bar.className = "strength-bar";
       txt.className = "strength-text";
-      txt.textContent = "建议 ≥52 bit 高熵名讳";
+      txt.textContent = t("gj_strength_default");
       return;
     }
     try {
@@ -200,11 +260,11 @@
     $("btn-copy-name").addEventListener("click", async () => {
       const val = $("gj-name").value;
       if (!val.trim()) {
-        showToast("名讳框为空，请先填写或生成名讳");
+        showToast(t("toast_name_empty"));
         return;
       }
       await copyToClipboard(val, { sensitive: true, clearAfterSeconds: 30 });
-      showToast("已隐私标记复制名讳（30 秒后自动清空剪贴板）");
+      showToast(t("toast_copied_name"));
     });
 
     $("gj-name").addEventListener("input", () => {
@@ -214,22 +274,16 @@
     });
 
     const pt = $("gj-plaintext");
-    const counter = $("gj-char-counter");
-    const utf8Encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
     pt.addEventListener("input", () => {
       const val = pt.value;
+      updatePlaintextCounter();
       if (/^[\x20-\x7E]*$/.test(val)) {
-        counter.textContent = `${val.length} / 100 字符`;
-        counter.classList.toggle("warn", val.length > 100);
         hideError("gj-error");
         return;
       }
       const hasForbidden = /[\uD800-\uDFFF\u2600-\u27BF\uFE0E\uFE0F\u200D\x00-\x1F\x7F]/.test(val);
-      const byteLen = utf8Encoder ? utf8Encoder.encode(val).length : val.length * 3;
-      counter.textContent = `UTF-8 ${byteLen} B（约 ≤87 B）`;
-      counter.classList.toggle("warn", hasForbidden || byteLen > 120);
       if (hasForbidden) {
-        showError("gj-error", "暂不支持 Emoji 或控制字符，请输入中文、英文、数字与常见标点。");
+        showError("gj-error", t("err_forbidden_chars"));
       } else {
         hideError("gj-error");
       }
@@ -242,17 +296,17 @@
       const targetCode = $("gj-target-code").value.trim();
 
       if (!nameSecret.trim()) {
-        showError("gj-error", "请填写求测人名讳。");
+        showError("gj-error", t("err_need_name"));
         return;
       }
       if (!plaintext) {
-        showError("gj-error", "请填写求测事由。");
+        showError("gj-error", t("err_need_plain"));
         return;
       }
 
       const btn = $("btn-encrypt");
       btn.disabled = true;
-      btn.textContent = "推演中…";
+      btn.textContent = t("gj_btn_encrypting");
       try {
         const res = await apiFetch("/api/guanji/encrypt", {
           method: "POST",
@@ -283,25 +337,25 @@
         });
         const rephraseBtn = $("btn-rephrase-fortune");
         if (rephraseBtn) rephraseBtn.disabled = false;
-        $("gj-foot-note").textContent = "一时辰内卦象有效 · 排盘校核无误";
+        $("gj-foot-note").textContent = t("gj_foot_note");
 
         if (data.weaver_mode === "llm") {
-          showToast("排盘批注已成（自然语言润色校核通过）");
+          showToast(t("toast_encrypt_llm"));
         } else if (data.weaver_mode === "offline_fallback" && data.llm_diagnostic) {
-          showToast(`模型润色未生效：${data.llm_diagnostic}（已自动使用离线排盘）`);
+          showToast(`${data.llm_diagnostic}`);
         } else {
-          showToast("排盘批注已成");
+          showToast(t("toast_encrypt_done"));
         }
       } catch (err) {
         const msg = String((err && err.message) || err);
         if (msg.includes("Load failed") || msg.includes("Failed to fetch")) {
           showError("gj-error", `请求失败：本地服务连接中断或模型响应超时（${msg}），建议切换更快的模型或使用纯本地离线模式`);
         } else {
-          showError("gj-error", `请求失败：${msg}`);
+          showError("gj-error", `${msg}`);
         }
       } finally {
         btn.disabled = false;
-        btn.textContent = "起卦批命";
+        btn.textContent = t("gj_btn_encrypt");
       }
     });
 
@@ -309,7 +363,7 @@
       const text = $("gj-output").textContent;
       if (!text) return;
       await copyToClipboard(text, { sensitive: false });
-      showToast("已复制批注全文，请在同一时辰内发送");
+      showToast(t("toast_copied_fortune"));
     });
 
     async function applyFortuneStyle(style) {
@@ -333,9 +387,7 @@
         document.querySelectorAll(".style-btn").forEach((b) => {
           b.classList.toggle("active", b.getAttribute("data-style") === currentStyle);
         });
-        showToast(
-          style === currentStyle ? "已更新批注措辞与排版（密文核心未变）" : "已切换古风排版样式"
-        );
+        showToast(t("toast_reformatted"));
       } catch (err) {
         showToast(`切换失败：${err.message}`);
       }
@@ -373,21 +425,21 @@
     const peekBtn = $("btn-peek-toggle");
     if (peekBtn) {
       peekBtn.classList.add("hidden");
-      peekBtn.textContent = "显示原意";
+      peekBtn.textContent = t("burn_peek_show");
     }
     const extendBtn = $("btn-burn-extend");
     if (extendBtn) {
       extendBtn.classList.add("hidden");
       extendBtn.disabled = false;
-      extendBtn.textContent = "+30s 续读";
+      extendBtn.textContent = t("burn_extend");
     }
-    reveal.textContent = silent
-      ? "等待解卦推演……推演后将在此呈现原意，15 秒后自动焚毁清屏。"
-      : "已焚毁清屏。此卦天机已泄，不可复测。";
+    burnState = silent ? "waiting" : "burned";
+    reveal.textContent = silent ? t("burn_waiting") : t("burn_done");
   }
 
   function showRevealedPlaintext(englishText) {
     burnPlaintextNow(true);
+    burnState = "active";
     const card = $("burn-card");
     const reveal = $("dr-reveal");
     const timerEl = $("burn-timer");
@@ -398,18 +450,18 @@
     burnPeekRevealed = false;
     reveal.textContent = englishText;
     burnSecondsLeft = 15;
-    timerEl.textContent = `倒计时 ${burnSecondsLeft}s`;
+    timerEl.textContent = t("burn_timer_fmt", { s: burnSecondsLeft });
     timerEl.classList.remove("hidden");
     burnBtn.classList.remove("hidden");
     const peekBtn = $("btn-peek-toggle");
     if (peekBtn) {
-      peekBtn.textContent = "显示原意";
+      peekBtn.textContent = t("burn_peek_show");
       peekBtn.classList.remove("hidden");
     }
     const extendBtn = $("btn-burn-extend");
     if (extendBtn) {
       extendBtn.disabled = false;
-      extendBtn.textContent = "+30s 续读";
+      extendBtn.textContent = t("burn_extend");
       extendBtn.classList.remove("hidden");
     }
 
@@ -417,9 +469,9 @@
       burnSecondsLeft -= 1;
       if (burnSecondsLeft <= 0) {
         burnPlaintextNow(false);
-        showToast("阅后即焚倒计时结束，已自动清屏");
+        showToast(t("toast_burned_auto"));
       } else {
-        timerEl.textContent = `倒计时 ${burnSecondsLeft}s`;
+        timerEl.textContent = t("burn_timer_fmt", { s: burnSecondsLeft });
       }
     }, 1000);
   }
@@ -445,8 +497,8 @@
     async function runInspect(text) {
       if (!inspectEl) return;
       if (!text.trim()) {
-        inspectEl.textContent = "";
-        inspectEl.className = "paste-inspect";
+        lastInspectData = null;
+        renderInspectStatus();
         return;
       }
       try {
@@ -457,16 +509,15 @@
         });
         const data = await res.json();
         if (!data.ok) return;
-        inspectEl.textContent = data.message || "";
-        inspectEl.className =
-          "paste-inspect " + (data.status === "ok" ? "ok" : data.status === "empty" ? "" : "warn");
+        lastInspectData = data;
+        renderInspectStatus();
       } catch (_) {
         // 忽略只读预扫瞬时异常
       }
     }
 
     pasteBox.addEventListener("input", () => {
-      $("dr-paste-count").textContent = `字数：${pasteBox.value.length}`;
+      $("dr-paste-count").textContent = `${t("dr_count_prefix")}${pasteBox.value.length}`;
       clearTimeout(inspectTimer);
       const val = pasteBox.value;
       inspectTimer = setTimeout(() => runInspect(val), 200);
@@ -474,12 +525,10 @@
 
     $("btn-clear-paste").addEventListener("click", () => {
       pasteBox.value = "";
-      $("dr-paste-count").textContent = "字数：0";
+      $("dr-paste-count").textContent = `${t("dr_count_prefix")}0`;
       clearTimeout(inspectTimer);
-      if (inspectEl) {
-        inspectEl.textContent = "";
-        inspectEl.className = "paste-inspect";
-      }
+      lastInspectData = null;
+      renderInspectStatus();
       hideError("dr-error");
     });
 
@@ -487,12 +536,12 @@
       const timeInput = $("dr-time");
       const shifted = shiftBeijingTimeStr(timeInput.value, deltaHours);
       if (!shifted) {
-        showError("dr-error", "北京时间格式无效，示例：2026-12-19 21:18");
+        showError("dr-error", t("err_bad_time"));
         return;
       }
       hideError("dr-error");
       timeInput.value = shifted;
-      showToast(`已调整为 ${shifted}（${deltaHours > 0 ? "+1" : "-1"} 时辰）`);
+      showToast(t("toast_shift_time", { t: shifted, d: deltaHours > 0 ? "+1" : "-1" }));
     };
     const prevBtn = $("btn-time-prev");
     const nextBtn = $("btn-time-next");
@@ -516,7 +565,7 @@
 
     $("btn-burn-now").addEventListener("click", () => {
       burnPlaintextNow(false);
-      showToast("已立即焚毁并清屏");
+      showToast(t("toast_burned_manual"));
     });
 
     const togglePeekMask = () => {
@@ -524,7 +573,7 @@
       burnPeekRevealed = !burnPeekRevealed;
       burnCard.classList.toggle("peek-masked", !burnPeekRevealed);
       const peekBtn = $("btn-peek-toggle");
-      if (peekBtn) peekBtn.textContent = burnPeekRevealed ? "隐藏遮罩" : "显示原意";
+      if (peekBtn) peekBtn.textContent = burnPeekRevealed ? t("burn_peek_hide") : t("burn_peek_show");
     };
     const peekBtnEl = $("btn-peek-toggle");
     if (peekBtnEl) peekBtnEl.addEventListener("click", togglePeekMask);
@@ -536,10 +585,10 @@
         if (burnExtended || burnSecondsLeft <= 0) return;
         burnExtended = true;
         burnSecondsLeft += 30;
-        $("burn-timer").textContent = `倒计时 ${burnSecondsLeft}s`;
+        $("burn-timer").textContent = t("burn_timer_fmt", { s: burnSecondsLeft });
         extendBtnEl.disabled = true;
-        extendBtnEl.textContent = "已续读";
-        showToast("已延长 30 秒阅读时间（仅限一次）");
+        extendBtnEl.textContent = t("burn_extended");
+        showToast(t("toast_extended"));
       });
     }
 
@@ -550,21 +599,21 @@
       const sentTime = $("dr-time").value.trim();
 
       if (!fortuneText) {
-        showError("dr-error", "请先粘贴命理批注全文。");
+        showError("dr-error", t("err_need_fortune"));
         return;
       }
       if (!nameSecret.trim()) {
-        showError("dr-error", "请填写命主名讳。");
+        showError("dr-error", t("err_need_dr_name"));
         return;
       }
       if (!sentTime) {
-        showError("dr-error", "请填写起卦北京时间（如 2026-12-19 21:18）。");
+        showError("dr-error", t("err_need_dr_time"));
         return;
       }
 
       const btn = $("btn-decrypt");
       btn.disabled = true;
-      btn.textContent = "推演中…";
+      btn.textContent = t("dr_btn_decrypting");
       try {
         const res = await apiFetch("/api/duren/decrypt", {
           method: "POST",
@@ -578,16 +627,16 @@
         });
         const data = await res.json();
         if (!data.ok) {
-          showError("dr-error", data.error || "推演失败");
+          showError("dr-error", data.error || "Failed");
           return;
         }
         showRevealedPlaintext(data.english_plaintext);
-        showToast("解卦成功，已开启 15 秒阅后即焚");
+        showToast(t("toast_decrypt_ok"));
       } catch (err) {
-        showError("dr-error", `请求失败：${err.message}`);
+        showError("dr-error", `${err.message}`);
       } finally {
         btn.disabled = false;
-        btn.textContent = "解卦推演";
+        btn.textContent = t("dr_btn_decrypt");
       }
     });
   }
@@ -611,7 +660,7 @@
       const del = document.createElement("button");
       del.type = "button";
       del.className = "text-btn";
-      del.textContent = "移除";
+      del.textContent = t("set_contact_remove");
       del.addEventListener("click", () => {
         contactsCache.splice(idx, 1);
         renderContactsList();
@@ -653,8 +702,8 @@
     const keyInput = $("set-llm-key");
     if (!keyInput) return;
     keyInput.placeholder = LOCAL_PRESET_KEYS.has(presetKey)
-      ? "本地部署无需 API Key（可留空）"
-      : "sk-...";
+      ? t("set_key_ph_local")
+      : t("set_key_ph_cloud");
   }
 
   function syncModePanel() {
@@ -666,7 +715,7 @@
     rotateArmed = false;
     clearTimeout(rotateConfirmTimer);
     const btn = $("btn-rotate-identity");
-    if (btn) btn.textContent = "轮换印信";
+    if (btn) btn.textContent = t("set_rotate");
   }
 
   async function openSettings() {
@@ -720,7 +769,7 @@
         const datalist = $("discovered-models-list");
         discoverBtn.disabled = true;
         statusEl.className = "test-llm-status";
-        statusEl.textContent = "正在探测可用模型…";
+        statusEl.textContent = t("status_probing");
         try {
           const res = await apiFetch("/api/settings/discover-models", {
             method: "POST",
@@ -751,7 +800,7 @@
             $("set-llm-model").value = data.models[0];
           }
           statusEl.className = "test-llm-status ok";
-          statusEl.textContent = `${data.message}，可在模型框下拉选择`;
+          statusEl.textContent = t("status_discovered", { m: data.message });
         } catch (err) {
           statusEl.className = "test-llm-status err";
           statusEl.textContent = `拉取失败：${err.message}`;
@@ -769,13 +818,13 @@
     $("btn-copy-local-code").addEventListener("click", async () => {
       if (!localDeviceCode) return;
       await copyToClipboard(localDeviceCode, { sensitive: false });
-      showToast("已复制本机 X25519 印信");
+      showToast(t("toast_copied_seal"));
     });
 
     $("btn-copy-code-modal").addEventListener("click", async () => {
       if (!localDeviceCode) return;
       await copyToClipboard(localDeviceCode, { sensitive: false });
-      showToast("已复制本机 X25519 印信");
+      showToast(t("toast_copied_seal"));
     });
 
     $("btn-rotate-identity").addEventListener("click", async () => {
@@ -783,7 +832,7 @@
       if (!rotateArmed) {
         rotateArmed = true;
         const graceHours = Number($("set-rotate-grace") ? $("set-rotate-grace").value : 0);
-        btn.textContent = graceHours > 0 ? "确认轮换(保留过渡)?" : "确认销毁旧私钥?";
+        btn.textContent = graceHours > 0 ? t("set_rotate_confirm_grace") : t("set_rotate_confirm_hard");
         clearTimeout(rotateConfirmTimer);
         rotateConfirmTimer = setTimeout(resetRotateButton, 4000);
         return;
@@ -799,7 +848,7 @@
         });
         const data = await res.json();
         if (!data.ok || !data.local_device_code) {
-          showToast(data.error || "轮换印信失败");
+          showToast(data.error || "Failed");
           return;
         }
         localDeviceCode = data.local_device_code;
@@ -808,8 +857,8 @@
         renderContactsDatalist();
         showToast(
           data.grace_hours > 0
-            ? `已轮换本机印信，旧私钥将在 ${data.grace_hours} 小时后自动销毁`
-            : "已轮换本机 X25519 印信，旧私钥已永久销毁"
+            ? t("toast_rotated_grace", { h: data.grace_hours })
+            : t("toast_rotated_hard")
         );
       } catch (err) {
         showToast(`轮换失败：${err.message}`);
@@ -833,7 +882,7 @@
       const btn = $("btn-test-llm");
       btn.disabled = true;
       statusEl.className = "test-llm-status";
-      statusEl.textContent = "正在直连测试…";
+      statusEl.textContent = t("status_testing");
       try {
         const res = await apiFetch("/api/settings/test-llm", {
           method: "POST",
@@ -886,7 +935,7 @@
         resetRotateButton();
         $("settings-modal").classList.add("hidden");
         renderContactsDatalist();
-        showToast(payload.llm.mode === "llm" ? "已切换至自定义大模型润色模式" : "已切换至纯本地离线模式");
+        showToast(payload.llm.mode === "llm" ? t("toast_saved_llm") : t("toast_saved_offline"));
       } else {
         showToast(data.error || "保存失败");
       }
@@ -915,6 +964,102 @@
     });
   }
 
+  function refreshUiLanguage() {
+    if (I18N) I18N.applyDomTranslations();
+    renderPalaceRow("gj-palaces", gjPalace, (p) => (gjPalace = p));
+    renderPalaceRow("dr-palaces", drPalace, (p) => (drPalace = p));
+    renderContactsDatalist();
+    renderContactsList();
+    renderShichenWarn();
+    renderInspectStatus();
+    updatePlaintextCounter();
+    const pasteBox = $("dr-fortune");
+    if (pasteBox) $("dr-paste-count").textContent = `${t("dr_count_prefix")}${pasteBox.value.length}`;
+    const out = $("gj-output");
+    if (out && out.classList.contains("placeholder-text")) {
+      out.textContent = t("gj_output_ph");
+    }
+    const reveal = $("dr-reveal");
+    if (reveal && burnState === "waiting") {
+      reveal.textContent = t("burn_waiting");
+    } else if (reveal && burnState === "burned") {
+      reveal.textContent = t("burn_done");
+    } else if (burnState === "active") {
+      $("burn-timer").textContent = t("burn_timer_fmt", { s: burnSecondsLeft });
+      const peekBtn = $("btn-peek-toggle");
+      if (peekBtn) peekBtn.textContent = burnPeekRevealed ? t("burn_peek_hide") : t("burn_peek_show");
+      const extendBtn = $("btn-burn-extend");
+      if (extendBtn) extendBtn.textContent = burnExtended ? t("burn_extended") : t("burn_extend");
+    }
+    const keyInput = $("set-llm-key");
+    if (keyInput) {
+      updateKeyPlaceholder($("set-llm-preset") ? $("set-llm-preset").value : "custom");
+    }
+    const strengthInput = $("gj-name");
+    if (strengthInput && !strengthInput.value.trim()) {
+      $("gj-strength-text").textContent = t("gj_strength_default");
+    }
+    const langMenu = $("lang-menu");
+    if (langMenu && I18N) {
+      const active = I18N.getLang();
+      langMenu.querySelectorAll(".lang-option").forEach((btn) => {
+        btn.classList.toggle("active", btn.getAttribute("data-lang") === active);
+      });
+    }
+  }
+
+  function initLanguageSwitcher() {
+    if (!I18N) return;
+    const switcher = $("lang-switcher");
+    const btn = $("btn-lang-switcher");
+    const menu = $("lang-menu");
+    if (!switcher || !btn || !menu) return;
+
+    menu.textContent = "";
+    I18N.LANGUAGES.forEach((lang) => {
+      const opt = document.createElement("button");
+      opt.type = "button";
+      opt.className = "lang-option" + (lang.code === I18N.getLang() ? " active" : "");
+      opt.setAttribute("role", "option");
+      opt.setAttribute("data-lang", lang.code);
+      opt.textContent = lang.label;
+      opt.addEventListener("click", () => {
+        I18N.setLang(lang.code);
+        langSyncedFromServer = true;
+        refreshUiLanguage();
+        menu.classList.add("hidden");
+        btn.setAttribute("aria-expanded", "false");
+        apiFetch("/api/settings/lang", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ui_lang: lang.code }),
+        }).catch(() => {});
+      });
+      menu.appendChild(opt);
+    });
+
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = menu.classList.contains("hidden");
+      menu.classList.toggle("hidden", !willOpen);
+      btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!switcher.contains(e.target)) {
+        menu.classList.add("hidden");
+        btn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        menu.classList.add("hidden");
+        btn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
   // ==================== 启动初始化 ====================
   $("enter-guanji").addEventListener("click", () => switchView("guanji"));
   $("enter-duren").addEventListener("click", () => switchView("duren"));
@@ -922,12 +1067,12 @@
     btn.addEventListener("click", () => switchView("home"))
   );
 
-  renderPalaceRow("gj-palaces", gjPalace, (p) => (gjPalace = p));
-  renderPalaceRow("dr-palaces", drPalace, (p) => (drPalace = p));
+  initLanguageSwitcher();
   initGuanJi();
   initDuRen();
   initSettings();
   initGuideModal();
+  refreshUiLanguage();
   refreshStatus();
   setInterval(refreshStatus, 15000);
 })();

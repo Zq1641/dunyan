@@ -14,17 +14,25 @@
       <header class="top-bar">
         <div class="brand">
           <span class="seal-mark" aria-hidden="true">遁<br/>言</span>
-          <span class="brand-title">遁言</span>
+          <span class="brand-title" data-i18n="brand_title">遁言</span>
         </div>
         <div class="top-actions">
-          <button id="btn-open-guide" class="icon-btn" title="配对与使用须知" aria-label="配对与使用须知">
+          <div class="lang-switcher" id="lang-switcher">
+            <button id="btn-lang-switcher" class="lang-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span class="lang-globe" aria-hidden="true">🌐</span>
+              <span>Language</span>
+              <span class="lang-caret" aria-hidden="true">▾</span>
+            </button>
+            <div id="lang-menu" class="lang-menu hidden" role="listbox" aria-label="Language"></div>
+          </div>
+          <button id="btn-open-guide" class="icon-btn" title="配对与使用须知" aria-label="配对与使用须知" data-i18n-title="nav_guide_title" data-i18n-aria-label="nav_guide_title">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="9.5"/>
               <path d="M9.6 9.3a2.6 2.6 0 0 1 4.9.9c0 1.8-2.5 2.4-2.5 3.8"/>
               <circle cx="12" cy="17.3" r="0.6" fill="currentColor" stroke="none"/>
             </svg>
           </button>
-          <button id="btn-open-settings" class="icon-btn" title="设置" aria-label="设置">
+          <button id="btn-open-settings" class="icon-btn" title="设置" aria-label="设置" data-i18n-title="nav_settings_title" data-i18n-aria-label="nav_settings_title">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6">
               <circle cx="12" cy="12" r="3.2"/>
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -50,12 +58,12 @@
             </svg>
             <div class="portal-content">
               <div class="portal-title-wrap">
-                <h1 class="portal-title">观己</h1>
+                <h1 class="portal-title" data-i18n="home_guanji_title">观己</h1>
                 <span class="mini-seal">遁言</span>
               </div>
-              <p class="portal-sub">观象立言</p>
-              <span class="portal-pill">排盘推演</span>
-              <span class="portal-tags">八字 · 命理 · 流年</span>
+              <p class="portal-sub" data-i18n="home_guanji_sub">观象立言</p>
+              <span class="portal-pill" data-i18n="home_guanji_pill">排盘推演</span>
+              <span class="portal-tags" data-i18n="home_guanji_tags">八字 · 命理 · 流年</span>
             </div>
           </button>
 
@@ -72,30 +80,30 @@
             </svg>
             <div class="portal-content">
               <div class="portal-title-wrap">
-                <h1 class="portal-title">读人</h1>
+                <h1 class="portal-title" data-i18n="home_duren_title">读人</h1>
                 <span class="mini-seal">遁言</span>
               </div>
-              <p class="portal-sub">洞见玄机</p>
-              <span class="portal-pill">合盘识人</span>
-              <span class="portal-tags">缘法 · 观人 · 测局</span>
+              <p class="portal-sub" data-i18n="home_duren_sub">洞见玄机</p>
+              <span class="portal-pill" data-i18n="home_duren_pill">合盘识人</span>
+              <span class="portal-tags" data-i18n="home_duren_tags">缘法 · 观人 · 测局</span>
             </div>
           </button>
         </div>
         <div class="pairing-hint">
-          <span>首次通信建议双方电脑面对面手动交换「印信」与「高熵名讳」，切勿经网络发送</span>
-          <button id="btn-open-guide-inline" class="text-btn pairing-link" type="button">查看配对指引</button>
+          <span data-i18n="home_pairing_hint">首次通信建议双方电脑面对面手动交换「印信」与「高熵名讳」，切勿经网络发送</span>
+          <button id="btn-open-guide-inline" class="text-btn pairing-link" type="button" data-i18n="home_pairing_link">查看配对指引</button>
         </div>
       </main>
 
       <footer class="status-bar">
         <div class="status-left">
-          <span>北京时间 <strong id="home-bj-time">--</strong></span>
+          <span><span data-i18n="label_beijing_time">北京时间</span> <strong id="home-bj-time">--</strong></span>
           <span class="dot">·</span>
           <span id="home-bazi">--</span>
         </div>
         <div class="status-right">
-          <button id="btn-copy-local-code" class="text-btn" title="点击复制本机 X25519 印信">
-            本机印信：<strong id="home-device-code">--</strong>
+          <button id="btn-copy-local-code" class="text-btn" title="点击复制本机 X25519 印信" data-i18n-title="label_copy_seal_title">
+            <span data-i18n="label_local_seal_prefix">本机印信：</span><strong id="home-device-code">--</strong>
           </button>
         </div>
       </footer>
@@ -105,19 +113,19 @@
     <section id="view-guanji" class="view">
       <header class="top-bar">
         <div class="top-left">
-          <button class="back-btn" data-nav="home" type="button">← 返回</button>
+          <button class="back-btn" data-nav="home" type="button" data-i18n="nav_back">← 返回</button>
           <span class="divider">|</span>
-          <span class="page-title">观己</span>
+          <span class="page-title" data-i18n="home_guanji_title">观己</span>
           <span class="mini-seal">遁言</span>
         </div>
         <div class="bazi-banner">
-          <span>北京时间 <strong id="gj-bj-time">--</strong></span>
+          <span><span data-i18n="label_beijing_time">北京时间</span> <strong id="gj-bj-time">--</strong></span>
           <span class="divider-sm">|</span>
           <span id="gj-bazi">--</span>
           <span id="gj-shichen-warn" class="shichen-warn hidden"></span>
         </div>
         <div class="top-actions">
-          <button class="icon-btn open-settings-btn" title="设置" aria-label="设置">
+          <button class="icon-btn open-settings-btn" title="设置" aria-label="设置" data-i18n-title="nav_settings_title" data-i18n-aria-label="nav_settings_title">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
               <circle cx="12" cy="12" r="3.2"/>
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -131,8 +139,8 @@
         <div class="palace-and-target">
           <div class="palace-row" id="gj-palaces" role="radiogroup" aria-label="八宫入口"></div>
           <div class="target-code-box">
-            <label for="gj-target-code">缘主印信</label>
-            <input id="gj-target-code" type="text" placeholder="选填缘主 X25519 印信（玄印·...）" list="saved-contacts-list" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+            <label for="gj-target-code" data-i18n="gj_target_label">缘主印信</label>
+            <input id="gj-target-code" type="text" placeholder="选填缘主 X25519 印信（玄印·...）" data-i18n-placeholder="gj_target_ph" list="saved-contacts-list" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
             <datalist id="saved-contacts-list"></datalist>
           </div>
         </div>
@@ -141,27 +149,27 @@
         <div class="gj-input-grid">
           <div class="field-group">
             <div class="label-row">
-              <label for="gj-name">姓名</label>
+              <label for="gj-name" data-i18n="gj_name_label">姓名</label>
               <div class="name-gen-group">
-                <button id="btn-gen-name-ascii" class="mini-gen-btn" type="button" title="随机推荐高熵字母/数字/符号名讳（约133.5 bit）">随机符</button>
-                <button id="btn-gen-name-zh" class="mini-gen-btn" type="button" title="随机推荐高熵纯汉字名讳（约142.5 bit）">随机字</button>
-                <button id="btn-copy-name" class="mini-gen-btn" type="button" title="隐私标记复制名讳并在 30 秒后自动清空剪贴板">复制</button>
+                <button id="btn-gen-name-ascii" class="mini-gen-btn" type="button" data-i18n="gj_gen_ascii" title="随机推荐高熵字母/数字/符号名讳（约133.5 bit）">随机符</button>
+                <button id="btn-gen-name-zh" class="mini-gen-btn" type="button" data-i18n="gj_gen_zh" title="随机推荐高熵纯汉字名讳（约142.5 bit）">随机字</button>
+                <button id="btn-copy-name" class="mini-gen-btn" type="button" data-i18n="gj_copy_name" title="隐私标记复制名讳并在 30 秒后自动清空剪贴板">复制</button>
               </div>
             </div>
-            <input id="gj-name" type="text" placeholder="请输入高熵名讳或点击右上生成" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+            <input id="gj-name" type="text" placeholder="请输入高熵名讳或点击右上生成" data-i18n-placeholder="gj_name_ph" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
             <div id="gj-strength-wrap" class="strength-wrap">
               <div class="strength-track"><div id="gj-strength-bar" class="strength-bar"></div></div>
-              <span id="gj-strength-text" class="strength-text">建议 ≥52 bit 高熵名讳</span>
+              <span id="gj-strength-text" class="strength-text" data-i18n="gj_strength_default">建议 ≥52 bit 高熵名讳</span>
             </div>
           </div>
           <div class="field-group">
             <div class="label-row">
-              <label for="gj-plaintext">求测事由</label>
+              <label for="gj-plaintext" data-i18n="gj_plain_label">求测事由</label>
               <span id="gj-char-counter" class="counter">0 / 100</span>
             </div>
-            <textarea id="gj-plaintext" rows="2" maxlength="100" placeholder="支持中文、英文、数字与常见标点（禁 Emoji）" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+            <textarea id="gj-plaintext" rows="2" maxlength="100" placeholder="支持中文、英文、数字与常见标点（禁 Emoji）" data-i18n-placeholder="gj_plain_ph" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
           </div>
-          <button id="btn-encrypt" class="primary-seal-btn" type="button">起卦批命</button>
+          <button id="btn-encrypt" class="primary-seal-btn" type="button" data-i18n="gj_btn_encrypt">起卦批命</button>
         </div>
 
         <div id="gj-error" class="inline-error hidden"></div>
@@ -172,17 +180,17 @@
           <span class="corner bl"></span><span class="corner br"></span>
           <div class="panel-head">
             <div>
-              <h2 class="panel-heading" id="gj-result-title">命理批注</h2>
-              <span class="panel-meta" id="gj-result-meta">起卦后将在此呈现详批解读</span>
+              <h2 class="panel-heading" id="gj-result-title" data-i18n="gj_result_title">命理批注</h2>
+              <span class="panel-meta" id="gj-result-meta" data-i18n="gj_result_meta">起卦后将在此呈现详批解读</span>
             </div>
-            <button id="btn-copy-fortune" class="outline-btn" type="button" disabled>一键复制</button>
+            <button id="btn-copy-fortune" class="outline-btn" type="button" data-i18n="gj_copy_fortune" disabled>一键复制</button>
           </div>
 
           <div class="pillars-strip" id="gj-pillars-strip">
-            <div class="pillar-cell"><strong id="p-year">--</strong><span>年柱</span></div>
-            <div class="pillar-cell"><strong id="p-month">--</strong><span>月柱</span></div>
-            <div class="pillar-cell"><strong id="p-day">--</strong><span>日柱</span></div>
-            <div class="pillar-cell"><strong id="p-hour">--</strong><span>时柱</span></div>
+            <div class="pillar-cell"><strong id="p-year">--</strong><span data-i18n="pillar_year">年柱</span></div>
+            <div class="pillar-cell"><strong id="p-month">--</strong><span data-i18n="pillar_month">月柱</span></div>
+            <div class="pillar-cell"><strong id="p-day">--</strong><span data-i18n="pillar_day">日柱</span></div>
+            <div class="pillar-cell"><strong id="p-hour">--</strong><span data-i18n="pillar_hour">时柱</span></div>
           </div>
 
           <div id="gj-output" class="fortune-output placeholder-text">
@@ -190,17 +198,17 @@
           </div>
 
           <div id="gj-style-bar" class="style-switcher-bar">
-            <span class="style-label">排版样式：</span>
+            <span class="style-label" data-i18n="gj_style_label">排版样式：</span>
             <div class="style-btn-group">
-              <button class="mini-gen-btn style-btn active" data-style="classic" type="button" disabled>典藏四段体</button>
-              <button class="mini-gen-btn style-btn" data-style="epistle" type="button" disabled>尺牍札记体</button>
-              <button class="mini-gen-btn style-btn" data-style="oracle" type="button" disabled>签文断语体</button>
+              <button class="mini-gen-btn style-btn active" data-style="classic" type="button" data-i18n="style_classic" disabled>典藏四段体</button>
+              <button class="mini-gen-btn style-btn" data-style="epistle" type="button" data-i18n="style_epistle" disabled>尺牍札记体</button>
+              <button class="mini-gen-btn style-btn" data-style="oracle" type="button" data-i18n="style_oracle" disabled>签文断语体</button>
             </div>
-            <button id="btn-rephrase-fortune" class="mini-gen-btn" type="button" disabled title="保持加密锚点词不变，仅随机重新抽取古风措辞">换一版措辞</button>
+            <button id="btn-rephrase-fortune" class="mini-gen-btn" type="button" data-i18n="gj_rephrase" disabled title="保持加密锚点词不变，仅随机重新抽取古风措辞">换一版措辞</button>
           </div>
 
           <div class="panel-foot">
-            <span id="gj-foot-note">一时辰内卦象有效 · 排盘校核无误</span>
+            <span id="gj-foot-note" data-i18n="gj_foot_note">一时辰内卦象有效 · 排盘校核无误</span>
           </div>
         </div>
       </main>
@@ -210,13 +218,13 @@
     <section id="view-duren" class="view">
       <header class="top-bar">
         <div class="top-left">
-          <button class="back-btn" data-nav="home" type="button">← 返回</button>
+          <button class="back-btn" data-nav="home" type="button" data-i18n="nav_back">← 返回</button>
           <span class="divider">|</span>
-          <span class="brand-mini">遁言</span>
+          <span class="brand-mini" data-i18n="brand_title">遁言</span>
         </div>
-        <div class="center-title">读人</div>
+        <div class="center-title" data-i18n="home_duren_title">读人</div>
         <div class="status-pill">
-          <span class="status-dot"></span>本机离线推演
+          <span class="status-dot"></span><span data-i18n="dr_offline_pill">本机离线推演</span>
         </div>
       </header>
 
@@ -228,16 +236,16 @@
           <div class="paste-head">
             <div>
               <span class="mini-seal">遁言</span>
-              <strong>粘贴命理范文</strong>
-              <span class="hint">请将命理解读全文粘贴至下方</span>
+              <strong data-i18n="dr_paste_title">粘贴命理范文</strong>
+              <span class="hint" data-i18n="dr_paste_hint">请将命理解读全文粘贴至下方</span>
             </div>
-            <button id="btn-clear-paste" class="text-btn" type="button">清空</button>
+            <button id="btn-clear-paste" class="text-btn" type="button" data-i18n="dr_clear">清空</button>
           </div>
-          <textarea id="dr-fortune" rows="5" placeholder="在此粘贴命理批注……" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+          <textarea id="dr-fortune" rows="5" placeholder="在此粘贴命理批注……" data-i18n-placeholder="dr_paste_ph" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
           <div class="paste-foot">
             <span id="dr-paste-count">字数：0</span>
             <span id="dr-paste-inspect" class="paste-inspect"></span>
-            <span>本机离线推演</span>
+            <span data-i18n="dr_offline_pill">本机离线推演</span>
           </div>
         </div>
 
@@ -247,20 +255,20 @@
         <!-- 命主名讳 + 起卦北京时间 + 解卦推演 -->
         <div class="dr-input-grid">
           <div class="field-group">
-            <label for="dr-name">命主名讳</label>
-            <input id="dr-name" type="text" placeholder="请输入命主名讳" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+            <label for="dr-name" data-i18n="dr_name_label">命主名讳</label>
+            <input id="dr-name" type="text" placeholder="请输入命主名讳" data-i18n-placeholder="dr_name_ph" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
           </div>
           <div class="field-group">
             <div class="label-row">
-              <label for="dr-time">起卦北京时间（年月日时）</label>
+              <label for="dr-time" data-i18n="dr_time_label">起卦北京时间（年月日时）</label>
               <div class="name-gen-group">
-                <button id="btn-time-prev" class="mini-gen-btn" type="button" title="回退一个时辰（-2小时）">-1时辰</button>
-                <button id="btn-time-next" class="mini-gen-btn" type="button" title="前进一个时辰（+2小时）">+1时辰</button>
+                <button id="btn-time-prev" class="mini-gen-btn" type="button" data-i18n="dr_time_prev" title="回退一个时辰（-2小时）">-1时辰</button>
+                <button id="btn-time-next" class="mini-gen-btn" type="button" data-i18n="dr_time_next" title="前进一个时辰（+2小时）">+1时辰</button>
               </div>
             </div>
             <input id="dr-time" type="text" placeholder="YYYY-MM-DD HH:MM" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
           </div>
-          <button id="btn-decrypt" class="primary-seal-btn" type="button">解卦推演</button>
+          <button id="btn-decrypt" class="primary-seal-btn" type="button" data-i18n="dr_btn_decrypt">解卦推演</button>
         </div>
 
         <div id="dr-error" class="inline-error hidden"></div>
@@ -269,13 +277,13 @@
         <div id="burn-card" class="burn-card dormant">
           <div class="burn-head">
             <div class="burn-badge">
-              <span>阅后即焚 · 仅限本次阅读 · 防窥禁复制保护</span>
+              <span data-i18n="burn_badge">阅后即焚 · 仅限本次阅读 · 防窥禁复制保护</span>
             </div>
             <div class="burn-controls">
               <span id="burn-timer" class="burn-timer hidden">倒计时 15s</span>
-              <button id="btn-peek-toggle" class="burn-now-btn hidden" type="button" title="防肩窥遮罩切换（默认模糊，点击显示或隐藏）">显示原意</button>
-              <button id="btn-burn-extend" class="burn-now-btn hidden" type="button" title="每条密文仅限续读一次，延长 30 秒">+30s 续读</button>
-              <button id="btn-burn-now" class="burn-now-btn hidden" type="button">立即焚毁</button>
+              <button id="btn-peek-toggle" class="burn-now-btn hidden" type="button" data-i18n="burn_peek_show" title="防肩窥遮罩切换（默认模糊，点击显示或隐藏）">显示原意</button>
+              <button id="btn-burn-extend" class="burn-now-btn hidden" type="button" data-i18n="burn_extend" title="每条密文仅限续读一次，延长 30 秒">+30s 续读</button>
+              <button id="btn-burn-now" class="burn-now-btn hidden" type="button" data-i18n="burn_now">立即焚毁</button>
             </div>
           </div>
           <div id="dr-reveal" class="burn-body">
@@ -290,44 +298,44 @@
   <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>遁言 · 设置</h2>
-        <button id="btn-close-settings" class="icon-btn" type="button" aria-label="关闭">✕</button>
+        <h2 data-i18n="set_title">遁言 · 设置</h2>
+        <button id="btn-close-settings" class="icon-btn" type="button" aria-label="关闭" data-i18n-aria-label="set_close">✕</button>
       </div>
       <div class="modal-body">
         <div class="settings-section">
-          <h3>本机命盘印信（X25519 公钥）</h3>
+          <h3 data-i18n="set_seal_heading">本机命盘印信（X25519 公钥）</h3>
           <div class="code-copy-row">
             <code id="set-local-code">--</code>
             <div class="code-btn-group">
-              <button id="btn-copy-code-modal" class="outline-btn" type="button">复制印信</button>
-              <button id="btn-rotate-identity" class="outline-btn danger-outline" type="button" title="轮换并生成全新印信（可选择是否保留旧私钥过渡期）">轮换印信</button>
+              <button id="btn-copy-code-modal" class="outline-btn" type="button" data-i18n="set_copy_seal">复制印信</button>
+              <button id="btn-rotate-identity" class="outline-btn danger-outline" type="button" data-i18n="set_rotate" title="轮换并生成全新印信（可选择是否保留旧私钥过渡期）">轮换印信</button>
             </div>
           </div>
           <div class="rotate-grace-row">
-            <label for="set-rotate-grace">轮换策略</label>
+            <label for="set-rotate-grace" data-i18n="set_grace_label">轮换策略</label>
             <select id="set-rotate-grace">
-              <option value="0">立即销毁旧私钥（严格前向保密）</option>
-              <option value="24">保留旧私钥 24 小时过渡（到期自动销毁）</option>
-              <option value="168">保留旧私钥 7 天过渡（到期自动销毁）</option>
+              <option value="0" data-i18n="set_grace_0">立即销毁旧私钥（严格前向保密）</option>
+              <option value="24" data-i18n="set_grace_24">保留旧私钥 24 小时过渡（到期自动销毁）</option>
+              <option value="168" data-i18n="set_grace_168">保留旧私钥 7 天过渡（到期自动销毁）</option>
             </select>
           </div>
         </div>
 
         <div class="settings-section">
-          <h3>运行模式</h3>
+          <h3 data-i18n="set_mode_heading">运行模式</h3>
           <div class="mode-switch" role="radiogroup" aria-label="运行模式">
             <label class="mode-option">
               <input type="radio" name="work-mode" id="mode-offline" value="offline" checked />
               <div>
-                <strong>纯本地离线模式（无大模型）</strong>
-                <span>完全不联网、无需 API Key，由本地多套古风命理模板独立完成加解密与阅后即焚</span>
+                <strong data-i18n="set_mode_offline_title">纯本地离线模式（无大模型）</strong>
+                <span data-i18n="set_mode_offline_desc">完全不联网、无需 API Key，由本地多套古风命理模板独立完成加解密与阅后即焚</span>
               </div>
             </label>
             <label class="mode-option">
               <input type="radio" name="work-mode" id="mode-llm" value="llm" />
               <div>
-                <strong>自定义大模型润色模式</strong>
-                <span>自由接入任意大模型润色纯汉字批命散文（仅发锚点词，绝不外发明文；异常自动回退本地）</span>
+                <strong data-i18n="set_mode_llm_title">自定义大模型润色模式</strong>
+                <span data-i18n="set_mode_llm_desc">自由接入任意大模型润色纯汉字批命散文（仅发锚点词，绝不外发明文；异常自动回退本地）</span>
               </div>
             </label>
           </div>
@@ -335,9 +343,9 @@
           <div id="llm-config-panel" class="llm-config-panel hidden">
             <div class="preset-row">
               <div class="field-group">
-                <label for="set-llm-preset">快捷预设（可任选后自由修改）</label>
+                <label for="set-llm-preset" data-i18n="set_preset_label">快捷预设（可任选后自由修改）</label>
                 <select id="set-llm-preset">
-                  <option value="custom">自定义任意大模型</option>
+                  <option value="custom" data-i18n="set_preset_custom">自定义任意大模型</option>
                   <option value="deepseek">DeepSeek</option>
                   <option value="openai">OpenAI</option>
                   <option value="qwen">通义千问（阿里云 DashScope）</option>
@@ -345,67 +353,67 @@
                   <option value="openrouter">OpenRouter</option>
                   <option value="anthropic">Claude（Anthropic 原生）</option>
                   <option value="gemini">Google Gemini（原生）</option>
-                  <option value="ollama">本地 Ollama（零联网 · 11434）</option>
-                  <option value="lmstudio">本地 LM Studio（零联网 · 1234）</option>
-                  <option value="llamacpp">本地 llama.cpp（零联网 · 8080）</option>
-                  <option value="vllm">本地 vLLM / MLX-LM（零联网 · 8000）</option>
+                  <option value="ollama">Ollama (127.0.0.1:11434)</option>
+                  <option value="lmstudio">LM Studio (127.0.0.1:1234)</option>
+                  <option value="llamacpp">llama.cpp (127.0.0.1:8080)</option>
+                  <option value="vllm">vLLM / MLX-LM (127.0.0.1:8000)</option>
                 </select>
               </div>
               <div class="field-group">
-                <label for="set-llm-protocol">接口协议</label>
+                <label for="set-llm-protocol" data-i18n="set_protocol_label">接口协议</label>
                 <select id="set-llm-protocol">
-                  <option value="openai">OpenAI 兼容（绝大多数厂商）</option>
+                  <option value="openai">OpenAI Compatible</option>
                   <option value="anthropic">Anthropic Messages</option>
-                  <option value="gemini">Google Gemini 原生</option>
+                  <option value="gemini">Google Gemini</option>
                 </select>
               </div>
             </div>
 
             <div class="field-group">
-              <label for="set-llm-url">API Base URL（自由填写）</label>
-              <input id="set-llm-url" type="text" placeholder="填入服务商或本地模型 API 地址（本机可省 /v1）" />
+              <label for="set-llm-url" data-i18n="set_url_label">API Base URL（自由填写）</label>
+              <input id="set-llm-url" type="text" placeholder="填入服务商或本地模型 API 地址（本机可省 /v1）" data-i18n-placeholder="set_url_ph" />
             </div>
             <div class="field-group">
-              <label for="set-llm-model">模型 ID（自由填写，支持本地一键拉取）</label>
+              <label for="set-llm-model" data-i18n="set_model_label">模型 ID（自由填写，支持本地一键拉取）</label>
               <div class="model-input-row">
-                <input id="set-llm-model" type="text" list="discovered-models-list" placeholder="如 qwen2.5:7b / deepseek-chat / gpt-4o-mini" />
-                <button id="btn-discover-models" class="outline-btn" type="button">拉取模型</button>
+                <input id="set-llm-model" type="text" list="discovered-models-list" placeholder="如 qwen2.5:7b / deepseek-chat / gpt-4o-mini" data-i18n-placeholder="set_model_ph" />
+                <button id="btn-discover-models" class="outline-btn" type="button" data-i18n="set_discover">拉取模型</button>
               </div>
               <datalist id="discovered-models-list"></datalist>
             </div>
             <div class="field-group">
-              <label for="set-llm-key">API Key（本地部署可留空）</label>
+              <label for="set-llm-key" data-i18n="set_key_label">API Key（本地部署可留空）</label>
               <input id="set-llm-key" type="password" placeholder="sk-..." />
             </div>
             <div class="test-llm-row">
-              <button id="btn-test-llm" class="outline-btn" type="button">测试连接</button>
+              <button id="btn-test-llm" class="outline-btn" type="button" data-i18n="set_test_llm">测试连接</button>
               <span id="test-llm-status" class="test-llm-status"></span>
             </div>
           </div>
         </div>
 
         <div class="settings-section">
-          <h3>常用缘主印信</h3>
+          <h3 data-i18n="set_contacts_heading">常用缘主印信</h3>
           <div class="contact-add-row">
-            <input id="new-contact-label" type="text" placeholder="备注（如：青松）" autocomplete="off" spellcheck="false" />
-            <input id="new-contact-code" type="text" placeholder="印信（如：玄印·...）" autocomplete="off" spellcheck="false" />
-            <button id="btn-add-contact" class="outline-btn" type="button">添加</button>
+            <input id="new-contact-label" type="text" placeholder="备注（如：青松）" data-i18n-placeholder="set_contact_name_ph" autocomplete="off" spellcheck="false" />
+            <input id="new-contact-code" type="text" placeholder="印信（如：玄印·...）" data-i18n-placeholder="set_contact_code_ph" autocomplete="off" spellcheck="false" />
+            <button id="btn-add-contact" class="outline-btn" type="button" data-i18n="set_contact_add">添加</button>
           </div>
           <ul id="contacts-list" class="contacts-list"></ul>
         </div>
 
         <div class="settings-section about-section">
-          <h3>关于遁言</h3>
+          <h3 data-i18n="set_about_heading">关于遁言</h3>
           <div class="about-card">
-            <div><strong>版本</strong>：遁言（Dunyan）v3.0.0</div>
-            <div><strong>作者</strong>：ponydawu</div>
-            <div><strong>邮箱</strong>：<a href="mailto:zengqiang5@gmail.com">zengqiang5@gmail.com</a></div>
-            <div><strong>开源仓库</strong>：<a href="https://github.com/Zq1641/dunyan" target="_blank" rel="noopener noreferrer">https://github.com/Zq1641/dunyan</a></div>
+            <div><strong data-i18n="set_about_version">版本</strong>：Dunyan v3.1.0</div>
+            <div><strong data-i18n="set_about_author">作者</strong>：ponydawu</div>
+            <div><strong data-i18n="set_about_email">邮箱</strong>：<a href="mailto:zengqiang5@gmail.com">zengqiang5@gmail.com</a></div>
+            <div><strong data-i18n="set_about_repo">开源仓库</strong>：<a href="https://github.com/Zq1641/dunyan" target="_blank" rel="noopener noreferrer">https://github.com/Zq1641/dunyan</a></div>
           </div>
         </div>
       </div>
       <div class="modal-foot">
-        <button id="btn-save-settings" class="primary-seal-btn small" type="button">保存设置</button>
+        <button id="btn-save-settings" class="primary-seal-btn small" type="button" data-i18n="set_save">保存设置</button>
       </div>
     </div>
   </div>
@@ -414,41 +422,42 @@
   <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>遁言 · 配对与使用须知</h2>
-        <button id="btn-close-guide" class="icon-btn" type="button" aria-label="关闭">✕</button>
+        <h2 data-i18n="guide_title">遁言 · 配对与使用须知</h2>
+        <button id="btn-close-guide" class="icon-btn" type="button" aria-label="关闭" data-i18n-aria-label="set_close">✕</button>
       </div>
       <div class="modal-body">
         <div class="settings-section">
-          <h3>第零步 · 面对面绝对安全配对（核心前提）</h3>
+          <h3 data-i18n="guide_step0_h">第零步 · 面对面绝对安全配对（核心前提）</h3>
           <div class="guide-card">
-            <p class="guide-lead">首次使用前，双方应在<strong>完全离线、面对面</strong>的物理环境下完成配对，交换两项凭据：</p>
+            <p class="guide-lead" data-i18n="guide_step0_lead">首次使用前，双方应在完全离线、面对面的物理环境下完成配对，交换两项凭据：</p>
             <ul class="guide-list">
-              <li><strong>本机印信（玄印·…）</strong>：交给发送方，用于<strong>固定唯一的接收设备</strong>（密文仅能由该电脑硬件封存的私钥解开）。</li>
-              <li><strong>高熵名讳（暗号）</strong>：双方共同持有，用于<strong>固定唯一的密文发送来源</strong>（建议点击「随机符 / 随机字」生成）。</li>
+              <li data-i18n="guide_step0_li1">本机印信（玄印·…）：交给发送方，用于固定唯一的接收设备（密文仅能由该电脑硬件封存的私钥解开）。</li>
+              <li data-i18n="guide_step0_li2">高熵名讳（暗号）：双方共同持有，用于固定唯一的密文发送来源（建议点击「随机符 / 随机字」生成）。</li>
             </ul>
-            <p class="guide-warn">铁律：两台电脑当面并排、<strong>纯手动互相输入</strong>交换，切勿通过微信、短信、邮件或任何网络形式发送。录入完成后各自拿走即可。</p>
+            <p class="guide-warn" data-i18n="guide_step0_warn">铁律：两台电脑当面并排、纯手动互相输入交换，切勿通过微信、短信、邮件或任何网络形式发送。录入完成后各自拿走即可。</p>
           </div>
         </div>
 
         <div class="settings-section">
-          <h3>日常收发四步流程</h3>
+          <h3 data-i18n="guide_steps_h">日常收发四步流程</h3>
           <div class="guide-card">
             <ol class="guide-list">
-              <li><strong>观己起卦</strong>：选定八宫通道、填写已配对的对方印信与高熵名讳，输入英文明文并生成古风批命。</li>
-              <li><strong>公开信道发送</strong>：将生成的纯汉字批命全文与当前北京时辰通过任意普通聊天软件发给对方。</li>
-              <li><strong>读人离线解卦</strong>：接收方粘贴批命、选择同一八宫、填入约定名讳与发送北京时间，全程纯本地离线解密。</li>
-              <li><strong>阅后即焚</strong>：解卦后在暗黑曜石视窗呈现明文并倒计时焚毁，该密文指纹永久锁死在本机不可复测。</li>
+              <li data-i18n="guide_s1">观己起卦：选定八宫通道、填写已配对的对方印信与高熵名讳，输入中文或英文明文（禁 Emoji）并生成古风批命。</li>
+              <li data-i18n="guide_s2">公开信道发送：将生成的纯汉字批命全文与当前北京时辰通过任意普通聊天软件发给对方。</li>
+              <li data-i18n="guide_s3">读人离线解卦：接收方粘贴批命、选择同一八宫、填入约定名讳与发送北京时间，全程纯本地离线解密。</li>
+              <li data-i18n="guide_s4">阅后即焚：解卦后在暗黑曜石视窗呈现原意并倒计时焚毁，该密文指纹永久锁死在本机不可复测。</li>
             </ol>
           </div>
         </div>
       </div>
       <div class="modal-foot">
-        <button id="btn-confirm-guide" class="primary-seal-btn small" type="button">已知晓</button>
+        <button id="btn-confirm-guide" class="primary-seal-btn small" type="button" data-i18n="guide_ok">已知晓</button>
       </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <script src="/i18n.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

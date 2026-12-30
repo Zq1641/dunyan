@@ -131,7 +131,7 @@ final class DunyanAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate
         )
         NSApp.orderFrontStandardAboutPanel(options: [
             .applicationName: "遁言",
-            .applicationVersion: "3.0.0",
+            .applicationVersion: "3.1.0",
             .version: "2026.2",
             .credits: credits,
         ])

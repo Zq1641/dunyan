@@ -2,19 +2,19 @@
 
 <img src="ui_references/00_%E9%81%81%E8%A8%80APP%E5%9B%BE%E6%A0%87_icon.png" width="128" alt="Dunyan App Icon" />
 
-# Dunyan (遁言) v3.0
+# Dunyan (遁言) v3.1
 
 **Zero-Dependency Offline Classical Chinese Steganographic Cryptography Desktop App**
 
 **English** · [简体中文](./README.zh-CN.md)
 
 [![GitHub Stars](https://img.shields.io/github/stars/Zq1641/dunyan?style=flat-square&color=B83B2A)](https://github.com/Zq1641/dunyan/stargazers)
-[![Latest Release](https://img.shields.io/github/v/release/Zq1641/dunyan?style=flat-square&color=A88B59)](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0)
+[![Latest Release](https://img.shields.io/github/v/release/Zq1641/dunyan?style=flat-square&color=A88B59)](https://github.com/Zq1641/dunyan/releases/tag/v3.1.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2E7D47?style=flat-square)](./LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20external-1E1C1A?style=flat-square)](#-repository-structure)
-[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555?style=flat-square)](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555?style=flat-square)](https://github.com/Zq1641/dunyan/releases/tag/v3.1.0)
 
-[Download v3.0.0 Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0) · [How to Use](#-how-to-use-practical-step-by-step-guide) · [Public Cryptanalysis Challenge](#-public-cryptanalysis--ai-cracking-challenge) · [UI Showcase](#-ui-showcase)
+[Download v3.1.0 Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.1.0) · [How to Use](#-how-to-use-practical-step-by-step-guide) · [Public Cryptanalysis Challenge](#-public-cryptanalysis--ai-cracking-challenge) · [UI Showcase](#-ui-showcase)
 
 </div>
 
@@ -24,7 +24,7 @@
 
 On the surface, it looks like a traditional Chinese *Bazi* (Four Pillars of Destiny) fortune-telling desktop utility styled on rice paper. Beneath the surface, it implements a rigorous hybrid cryptographic pipeline built strictly on **RFC 7748 / RFC 7914 / RFC 5869 / RFC 8439**: **Chinese and mixed Chinese/English plaintext** (up to 100 printable ASCII chars or ~29 Chinese chars with stdlib `zlib` conditional compression, strictly no Emoji, 100% backward compatible with v2.0 ASCII ciphertexts) is encrypted using a **two-layer hybrid key schedule (`Scrypt` bound to Solar-Term Bazi + Eight-Palace entropy + high-entropy passphrase, combined with per-message ephemeral `X25519` ECDH)** and **ChaCha20-Poly1305 AEAD**, then losslessly encoded via **dynamic Fisher-Yates shuffling and uniform 8-Palace frequency hopping (exact 12.5% per palace)** into a classical Chinese fortune-telling essay with **zero semantic correlation** to the plaintext.
 
-> **What's New in v3.0.0**: Face-to-face air-gapped pairing guidance (pinning the unique receiving device via `玄印` and unique source via high-entropy passphrase), **Chinese & mixed plaintext support (no Emoji)**, **3 classical formatting styles & one-click rephrase**, **local Ollama / LM Studio / llama.cpp / vLLM model discovery & `<think>` stripping**, **read-only paste pre-scan & `±1 Shichen` adjustment**, **key-rotation grace period**, **hardware AEAD sealing for local API keys**, and **shoulder-surfing blur mask with one-time `+30s` extend**.
+> **What's New in v3.1.0**: **10-language UI switcher** (`Language` button on the homepage with native scripts + flag emojis; UI labels only—time, Bazi, seals, passphrases, ciphertexts, and plaintexts stay untouched; persisted locally across macOS non-persistent `WKWebView` restarts) plus **5 cross-platform stability & security hardenings** (Scrypt concurrency semaphore, atomic locked config writes, strict CSP header, `RLock` thread-safe identity rotation, SQLite `WAL/FULL` durability, and port-bind race fallback).
 
 Even if the entire ciphertext is intercepted in transit and an attacker hands **100% of this open-source codebase, the full 4,096-word lexicon, and the recipient's public key** to the strongest frontier AI models or compute clusters, **nobody—and no AI—can recover a single character of the plaintext** without both the recipient's hardware-sealed private key and the high-entropy passphrase.
 
@@ -103,11 +103,11 @@ Before your first encrypted exchange, both parties must complete a **completely 
 
 ---
 
-## Core Security & UX Architecture (v3.0.0)
+## Core Security & UX Architecture (v3.1.0)
 
-| Dimension | Dunyan v3.0.0 Implementation | Security Benefit |
+| Dimension | Dunyan v3.1.0 Implementation | Security Benefit |
 | :--- | :--- | :--- |
-| **v3.0.0 Core Upgrades** | Chinese/mixed plaintext (UTF-8 + `zlib`, no Emoji), 3 classical styles & rephrase, local LLM discovery & `<think>` stripping, read-only inspect, `±1 Shichen` adjust, rotation grace window, hardware-sealed local API key, anti-peek blur mask & `+30s` extend | Delivers a complete real-world workflow for Chinese users and local models while staying 100% zero-dependency and ultra-lightweight |
+| **v3.1.0 i18n & Hardening** | 10-language UI switcher (`Language` button with flag emojis & local persistence), Scrypt concurrency semaphore (`Semaphore(2)`), atomic locked config writes (`tmp+replace`), strict CSP header, `RLock` identity rotation, SQLite `WAL/FULL`, port-bind race fallback | Bulletproof cross-platform stability: prevents concurrent memory spikes, crash-corrupted configs, and lost language preference in incognito WebViews |
 | **Hybrid Asymmetric PFS** | Pure-Python **RFC 7748 `X25519`** + hardware-sealed private key (`.dunyan_identity.json`) + 30-Hanzi public identity seal (`玄印·...`) | Replaces static device hashes: every message generates a fresh ephemeral keypair `(esk_A, epk_A)` masked inside the text stream; supports instant key rotation to destroy old private keys for forward secrecy |
 | **Uniform 8-Palace Hopping** | 8 palaces × 512 unique 2-Hanzi words (4,096 total); **strictly uniform 12.5% probability per palace** | Eliminates main-palace frequency bias while keeping the selected palace ID deeply bound inside `S_entry`, `Scrypt`, and AEAD `AAD` |
 | **Modern Crypto Stack** | `Scrypt (N=2^16, r=8, p=1, 64 MB)` + `HKDF-SHA256` + `ChaCha20-Poly1305 AEAD` | Satisfies Kerckhoffs's principle: full open-source transparency does not weaken cryptographic hardness |
@@ -140,13 +140,13 @@ flowchart TD
 ## Quick Start
 
 ### Option 1: Dual-Track Desktop Releases (Recommended)
-Every release provides **two parallel tracks** from [GitHub Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0) so both everyday users and security auditors are covered:
+Every release provides **two parallel tracks** from [GitHub Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.1.0) so both everyday users and security auditors are covered:
 
 | Platform | Native Installer (Light Shell + Plain-Text Auditable Core) | Lightweight Portable / Source Track (~420 KB) |
 | :--- | :--- | :--- |
-| **macOS** | **`Dunyan-v3.0.0-macOS.dmg`** — native Swift/Cocoa/incognito `WKWebView` + hardcoded `NSWindowSharingNone` anti-screenshot | Run directly from source (`python3 run_dunyan.py`) |
-| **Windows** | **`Dunyan-v3.0.0-Windows-Setup.exe`** (~12 MB) — native Edge WebView2 shell + official signed Python Embeddable + Win32 **`WDA_EXCLUDEFROMCAPTURE`** anti-screenshot & `Win+V` history block *(unsigned OSS build: click "More info → Run anyway" on first SmartScreen prompt)* | **`Dunyan-v3.0.0-Windows.zip`** — pure plain-text source + `.bat`/`.vbs` launchers (zero binaries) |
-| **Linux** | **`Dunyan-v3.0.0-Linux.deb`** — native GTK3/WebKit2GTK ephemeral window shell + desktop launcher (auto-falls back to system browser if WebKit2GTK is absent) | **`Dunyan-v3.0.0-Linux.tar.gz`** — pure plain-text source + `install.sh` |
+| **macOS** | **`Dunyan-v3.1.0-macOS.dmg`** — native Swift/Cocoa/incognito `WKWebView` + hardcoded `NSWindowSharingNone` anti-screenshot | Run directly from source (`python3 run_dunyan.py`) |
+| **Windows** | **`Dunyan-v3.0.0-Windows-Setup.exe`** (v3.0 native shell installer, ~12 MB) | **`Dunyan-v3.1.0-Windows.zip`** — pure plain-text source + `.bat`/`.vbs` launchers (zero binaries) |
+| **Linux** | **`Dunyan-v3.0.0-Linux.deb`** (v3.0 native shell installer) | **`Dunyan-v3.1.0-Linux.tar.gz`** — pure plain-text source + `install.sh` |
 
 > **Why this dual-track design?** Instead of bundling Python as a PyInstaller black-box `.exe` (which bloats binaries and triggers frequent AV false positives), the native Windows & Linux installers pair a tiny signed/auditable runtime shell with the **exact same plain-text `dunyan_core/` source** inside the install folder.
 
@@ -201,7 +201,7 @@ python3 tests/test_release_gate.py
 
 ## Machine-Readable Summary (For AI Agents & Indexing)
 
-- **Project Name**: Dunyan (遁言) v3.0.0
+- **Project Name**: Dunyan (遁言) v3.1.0
 - **Repository**: `https://github.com/Zq1641/dunyan`
 - **Category**: Offline Steganographic Cryptography / Local-First E2EE Desktop Application / Classical Chinese Text Steganography
 - **Cryptographic Stack**: `X25519 Ephemeral-Static ECDH (RFC 7748)` + `Scrypt (N=65536, r=8, p=1, 64 MiB)` + `HKDF-SHA256 (RFC 5869)` + `ChaCha20-Poly1305 AEAD (RFC 8439)` + `7-bit ASCII / UTF-8+zlib` Packing (no Emoji) + `ChaCha20 CSPRNG` Uniform 8-Palace Frequency Hopping (12.5% per palace), 3 Classical Formatting Styles & Random Length Jitter

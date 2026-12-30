@@ -32,6 +32,11 @@ class LocalBurnStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._lock:
             with sqlite3.connect(self.db_path, timeout=10.0) as conn:
+                try:
+                    conn.execute("PRAGMA journal_mode=WAL")
+                    conn.execute("PRAGMA synchronous=FULL")
+                except sqlite3.OperationalError:
+                    pass
                 conn.execute(
                     """
                     CREATE TABLE IF NOT EXISTS burned_hexagrams (

@@ -37,7 +37,10 @@ def main() -> None:
     host = "127.0.0.1"
     port = _find_port(args.port)
     env_token = os.environ.get("DUNYAN_SESSION_TOKEN", "").strip() or None
-    server = create_server(host=host, port=port, session_token=env_token)
+    try:
+        server = create_server(host=host, port=port, session_token=env_token)
+    except OSError:
+        server = create_server(host=host, port=0, session_token=env_token)
     actual_port = int(server.server_address[1])
     token = getattr(server, "session_token", "")
     auth_target = urlunparse(("http", f"{host}:{actual_port}", "/", "", urlencode({"auth": token}), ""))

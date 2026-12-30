@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import hmac
+import threading
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -167,6 +168,7 @@ class DunyanEngine:
         if identity_path is None:
             identity_path = data_dir / ".dunyan_identity.json"
         self.identity_store = LocalIdentityStore(identity_path)
+        self._identity_lock = threading.RLock()
         self._private_key, self.local_public_key, self.local_device_code = (
             self.identity_store.load_or_create()
         )
@@ -176,11 +178,12 @@ class DunyanEngine:
 
     def rotate_local_identity(self, grace_hours: int = 0) -> str:
         """生成全新 X25519 本机印信；默认 grace_hours=0 立即永久销毁旧私钥。"""
-        sk, pk, code = self.identity_store.rotate(grace_hours=grace_hours)
-        self._private_key = sk
-        self.local_public_key = pk
-        self.local_device_code = code
-        return code
+        with self._identity_lock:
+            sk, pk, code = self.identity_store.rotate(grace_hours=grace_hours)
+            self._private_key = sk
+            self.local_public_key = pk
+            self.local_device_code = code
+            return code
 
     def reformat_fortune_text(self, fortune_text: str, style: str = "classic") -> str:
         """保持密文锚点词序列 100% 不变的前提下，零开销切换排版样式或重抽措辞。"""
@@ -232,10 +235,13 @@ class DunyanEngine:
             bj_dt = beijing_time
 
         bazi: Bazi = calc_bazi(bj_dt)
+        with self._identity_lock:
+            snap_sk = self._private_key
+            snap_pk = self.local_public_key
         target_public_key = (
             decode_public_key_hanzi(target_device_code)
             if target_device_code and target_device_code.strip()
-            else self.local_public_key
+            else snap_pk
         )
 
         anchors, hops = self.vault.encrypt_to_anchors(
@@ -310,14 +316,17 @@ class DunyanEngine:
             extracted = self.vault.extract_anchors_from_text(fortune_text)
             if extracted != expected_anchors:
                 return False
-            if hmac.compare_digest(target_public_key, self.local_public_key):
+            with self._identity_lock:
+                snap_sk = self._private_key
+                snap_pk = self.local_public_key
+            if hmac.compare_digest(target_public_key, snap_pk):
                 recovered = self.vault.decrypt_from_anchors(
                     anchors=extracted,
                     bazi=bazi,
                     entry_id=entry_id,
                     name_secret=name_secret,
-                    receiver_private_key=self._private_key,
-                    receiver_public_key=self.local_public_key,
+                    receiver_private_key=snap_sk,
+                    receiver_public_key=snap_pk,
                     scrypt_n=self.scrypt_n,
                 )
                 return recovered == expected_plaintext
@@ -353,14 +362,17 @@ class DunyanEngine:
         if enforce_burn and self.burn_store.is_burned(anchors):
             raise BurnedMessageError("此卦天机已泄，同一密文不可复测")
 
+        with self._identity_lock:
+            snap_sk = self._private_key
+            snap_pk = self.local_public_key
         try:
             recovered = self.vault.decrypt_from_anchors(
                 anchors=anchors,
                 bazi=bazi,
                 entry_id=entry_id,
                 name_secret=name_secret,
-                receiver_private_key=self._private_key,
-                receiver_public_key=self.local_public_key,
+                receiver_private_key=snap_sk,
+                receiver_public_key=snap_pk,
                 scrypt_n=self.scrypt_n,
             )
         except ValueError as primary_err:

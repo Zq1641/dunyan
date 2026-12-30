@@ -2,7 +2,7 @@
 
 <img src="ui_references/00_%E9%81%81%E8%A8%80APP%E5%9B%BE%E6%A0%87_icon.png" width="128" alt="遁言 Dunyan App Icon" />
 
-# 遁言（Dunyan）v3.0
+# 遁言（Dunyan）v3.1
 
 **零依赖离线国风隐写加密桌面应用**  
 *Zero-Dependency Offline Classical Chinese Steganographic Cryptography Desktop App*
@@ -10,12 +10,12 @@
 [English](./README.md) · **简体中文**
 
 [![GitHub Stars](https://img.shields.io/github/stars/Zq1641/dunyan?style=flat-square&color=B83B2A)](https://github.com/Zq1641/dunyan/stargazers)
-[![Latest Release](https://img.shields.io/github/v/release/Zq1641/dunyan?style=flat-square&color=A88B59)](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0)
+[![Latest Release](https://img.shields.io/github/v/release/Zq1641/dunyan?style=flat-square&color=A88B59)](https://github.com/Zq1641/dunyan/releases/tag/v3.1.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2E7D47?style=flat-square)](./LICENSE)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20external-1E1C1A?style=flat-square)](#-项目目录结构)
-[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555?style=flat-square)](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555?style=flat-square)](https://github.com/Zq1641/dunyan/releases/tag/v3.1.0)
 
-[下载 v3.0.0 安装包 (Releases)](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0) · [使用教程](#-实际使用指南四步上手) · [参与公开破译挑战](#-公开破译挑战public-cryptanalysis--ai-cracking-challenge) · [界面预览](#-界面预览)
+[下载 v3.1.0 安装包 (Releases)](https://github.com/Zq1641/dunyan/releases/tag/v3.1.0) · [使用教程](#-实际使用指南四步上手) · [参与公开破译挑战](#-公开破译挑战public-cryptanalysis--ai-cracking-challenge) · [界面预览](#-界面预览)
 
 </div>
 
@@ -25,7 +25,7 @@
 
 表面上，它是一个新中式宣纸风的传统八字命理排盘应用；底层则是严格遵循 **RFC 7748 / RFC 7914 / RFC 5869 / RFC 8439** 现代密码学标准构建的混合隐写加密引擎——支持**中文与中英混排明文**（纯英文 ≤100 字符、纯中文约 ≤29 字且内置标准库 `zlib` 条件压缩，严格禁止 Emoji，100% 向后兼容 v2.0 纯 ASCII 密文），经**双层混合密钥体系（`Scrypt` 干支八宫高熵口令 + 每条消息一次性 `X25519` 临时椭圆曲线协商）**与 **ChaCha20-Poly1305 认证加密** 后，通过**八宫 4096 词动态洗牌与严格均匀跳频路由（每宫均等 12.5%）**，无损藏匿进一篇与明文**零语义关联**的纯汉字命理批注之中。
 
-> **v3.0.0 重点升级**：新增**面对面绝对安全配对指引**（印信锁定唯一接收设备、高熵名讳锁定唯一发送来源）、**中文/中英混排明文支持（禁 Emoji）**、**3 套古风排版样式切换与一键换措辞**、**本地 Ollama / LM Studio / llama.cpp / vLLM 一键拉取模型与 `<think>` 自动剥离**、**读人端只读即时体检与 `±1 时辰` 微调**、**印信轮换宽限期**、**本地 API Key 硬件 AEAD 封存**，以及**阅后即焚防肩窥遮罩与 `+30s` 续读**。
+> **v3.1.0 重点升级**：新增 **10 国语言 UI 切换**（首页右上角 `Language`，含各自文字 + 国旗 Emoji，仅切换界面文字，绝不动时间/八字/印信/名讳/密文/明文；语言偏好写入本地配置，兼容 macOS 无痕 `WKWebView` 跨重启记忆）；同步完成 **5 项跨平台抗压与鲁棒性加固**（Scrypt 并发闸门防内存暴涨、配置原子落盘与线程锁、严格 CSP 响应头、身份轮换 `RLock` 线程安全、SQLite `WAL/FULL` 抗断电与端口抢占自动兜底）。
 
 哪怕全文在公网明文传输、被中间人完整截获、甚至将本项目 **100% 开源代码、词表、接收方公开印信全部交给当今最强的大语言模型或算力集群**，在同时缺少**接收方硬件封存私钥**与**高熵名讳暗号**的前提下，**没有任何人、也没有任何 AI 能够解密或还原出哪怕一个字符**。
 
@@ -104,11 +104,11 @@
 
 ---
 
-## v3.0.0 核心安全与体验架构一览
+## v3.1.0 核心安全与体验架构一览
 
-| 维度 | 遁言（Dunyan）v3.0.0 硬核实现 | 为什么难以被攻破 / 解决了什么问题 |
+| 维度 | 遁言（Dunyan）v3.1.0 硬核实现 | 为什么难以被攻破 / 解决了什么问题 |
 | :--- | :--- | :--- |
-| **v3.0.0 全新体验升级** | 中文/中英混排（UTF-8 + `zlib`，禁 Emoji）、3 套古风排版/一键换措辞、本地大模型探测与 `<think>` 过滤、只读体检、`±1 时辰` 微调、轮换宽限期、本地 Key 硬件封存、防肩窥遮罩与 `+30s` 续读 | 在保持 100% 零第三方依赖与极致轻量体积的同时，全面打通真实中文通信、本地模型润色与防误操作闭环 |
+| **v3.1.0 多语言与抗压加固** | 10 国语言 UI 切换（`Language` 按钮，含国旗 Emoji 与本地持久化）、Scrypt 并发限流（`Semaphore(2)`）、配置原子落盘（`tmp+replace`+`Lock`）、严格 CSP 头、身份轮换 `RLock`、SQLite `WAL/FULL`、端口抢占兜底 | 跨平台零依赖开箱即稳，防止并发打爆内存、断电配置损坏与无痕 WebView 重启丢语言 |
 | **混合非对称前向保密** | 纯标准库实现 **RFC 7748 `X25519`** + 硬件封存私钥 `.dunyan_identity.json` + 30 字纯汉字「命盘印信（`玄印·...`）」 | 彻底取代旧版 26.6-bit 静态设备码：每条消息现生成一次性临时公钥 `epk_A`（掩码混淆藏入词流），支持随时「轮换印信」销毁旧私钥，实现真正前向保密 |
 | **八宫严格均匀跳频** | 8 宫 × 512 词 = 4096 唯一二字词海；彻底移除主宫 37.5% 偏置，**每宫严格 12.5% 均匀随机跳频** | 截获者无法再通过统计锚点词词频 0 成本反推所选宫位，八宫入口成为真正的隐藏随机因子 |
 | **现代密码学底座** | `Scrypt (N=2^16, r=8, p=1, 64 MB)` + `HKDF-SHA256` + `ChaCha20-Poly1305 AEAD` | 符合 Kerckhoffs 原则：开源后依然具备数学级不可逆抗破解强度 |
@@ -141,13 +141,13 @@ flowchart TD
 ## 快速开始（Quick Start）
 
 ### 方式一：双轨桌面安装包（推荐）
-前往 [GitHub Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.0.0) 按需选择：**大众用户选「原生轻壳安装版」双击即用**，**开发者/安全审计选「~420 KB 纯源码极客包」零二进制透明可查**。
+前往 [GitHub Releases](https://github.com/Zq1641/dunyan/releases/tag/v3.1.0) 按需选择：**大众用户选「原生轻壳安装版」双击即用**，**开发者/安全审计选「~420 KB 纯源码极客包」零二进制透明可查**。
 
 | 平台 | 标准安装版（原生轻壳 + 明文可审计内核） | 纯源码轻量包（~420 KB，零二进制） |
 | :--- | :--- | :--- |
-| **macOS** | **`Dunyan-v3.0.0-macOS.dmg`** — 原生 Swift/Cocoa/无痕 `WKWebView` + 硬编码 `NSWindowSharingNone` 防截屏 | 直接源码运行 `python3 run_dunyan.py` |
-| **Windows** | **`Dunyan-v3.0.0-Windows-Setup.exe`**（约 12 MB）— 原生 Edge WebView2 轻壳 + 微软/Python 官方签名 Embeddable 内核 + Win32 **`WDA_EXCLUDEFROMCAPTURE`** 硬防截屏与 `Win+V` 剪贴板屏蔽 *（开源未购商业签名，首次 SmartScreen 提示点「更多信息 → 仍要运行」即可）* | **`Dunyan-v3.0.0-Windows.zip`** — 纯明文源码 + `.bat`/`.vbs` 启动脚本 |
-| **Linux** | **`Dunyan-v3.0.0-Linux.deb`** — 原生 GTK3/WebKit2GTK 无痕轻壳 + 桌面图标（精简系统缺 WebKit2GTK 时自动回退系统浏览器） | **`Dunyan-v3.0.0-Linux.tar.gz`** — 纯明文源码 + `install.sh` |
+| **macOS** | **`Dunyan-v3.1.0-macOS.dmg`** — 原生 Swift/Cocoa/无痕 `WKWebView` + 硬编码 `NSWindowSharingNone` 防截屏 | 直接源码运行 `python3 run_dunyan.py` |
+| **Windows** | **`Dunyan-v3.0.0-Windows-Setup.exe`**（v3.0 原生轻壳安装包，约 12 MB） | **`Dunyan-v3.1.0-Windows.zip`** — 纯明文源码 + `.bat`/`.vbs` 启动脚本 |
+| **Linux** | **`Dunyan-v3.0.0-Linux.deb`**（v3.0 原生轻壳安装包） | **`Dunyan-v3.1.0-Linux.tar.gz`** — 纯明文源码 + `install.sh` |
 
 > **为什么坚持“原生轻壳 + 明文内核”而不是 PyInstaller？** PyInstaller 黑盒单文件极易触发杀毒软件误报且无法审计；而遁言在安装目录下保留完整明文 `dunyan_core/` 源码，搭配官方签名 Python 运行时与系统自带 WebView，兼顾**开箱即用、极低误报、窗口级防截屏与 100% 可审计性**。
 
